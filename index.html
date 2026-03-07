@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Portfolio</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          boxShadow: {
+            soft: '0 12px 36px -26px rgba(0,0,0,.45)',
+            insetTop: 'inset 0 1px 0 rgba(255,255,255,.08)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Icons (optional) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Spline Viewer (3D) -->
+  <script type="module" src="https://unpkg.com/@splinetool/viewer/build/spline-viewer.js"></script>
+
+  <style>
+    /* scrollbar */
+    *{scrollbar-width:thin; scrollbar-color: rgba(148,163,184,.45) transparent;}
+    *::-webkit-scrollbar{height:10px;width:10px}
+    *::-webkit-scrollbar-thumb{background:rgba(148,163,184,.35);border-radius:999px}
+    *::-webkit-scrollbar-track{background:transparent}
+
+    /* clamp */
+    .line-clamp-3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+    /* spline sizing */
+    spline-viewer{display:block;width:100%;height:100%}
+
+    /* subtle hover */
+    .card-hover{transition:transform .22s ease, box-shadow .22s ease}
+    .card-hover:hover{transform:translate3d(0,-2px,0)}
+    @media (prefers-reduced-motion: reduce){
+      .card-hover{transition:none}
+      .card-hover:hover{transform:none}
+    }
+  </style>
+</head>
+
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+  <!-- Topbar -->
+  <header class="sticky top-0 z-50 border-b border-slate-200/70 dark:border-slate-800/70 bg-white/70 dark:bg-slate-950/60 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4">
+      <div class="flex h-16 items-center justify-between">
+        <a href="#home" class="flex items-center gap-3 font-semibold">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-soft">
+            <span id="logoInit">YN</span>
+          </span>
+          <span class="leading-tight">
+            <span class="block text-sm text-slate-500 dark:text-slate-400">Portfolio</span>
+            <span id="brandName" class="block -mt-1">Your Name</span>
+          </span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-2 text-sm">
+          <a class="navlink px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#about">About</a>
+          <a class="navlink px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#skills">Skills</a>
+          <a class="navlink px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#projects">Projects</a>
+          <a class="navlink px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#experience">Experience</a>
+          <a class="navlink px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#contact">Contact</a>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <button id="btnTheme" class="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 shadow-insetTop" title="Toggle theme">
+            <i class="fa-solid fa-moon"></i>
+          </button>
+          <button id="btnMenu" class="md:hidden h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 shadow-insetTop" title="Menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile menu -->
+      <div id="mobileMenu" class="md:hidden hidden pb-4">
+        <div class="grid gap-2 text-sm">
+          <a class="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#about">About</a>
+          <a class="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#skills">Skills</a>
+          <a class="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#projects">Projects</a>
+          <a class="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#experience">Experience</a>
+          <a class="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900" href="#contact">Contact</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4">
+
+    <!-- Hero (simple) -->
+    <section id="home" class="pt-10 pb-12">
+      <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft overflow-hidden">
+        <div class="p-6 md:p-10">
+          <div class="grid lg:grid-cols-12 gap-6 items-start">
+
+            <div class="lg:col-span-7">
+              <div class="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-800 px-3 py-1 text-xs text-slate-600 dark:text-slate-300 bg-white/60 dark:bg-slate-950/40">
+                <i class="fa-solid fa-sparkles"></i>
+                <span id="roleLine">Backend • Web App • Automation</span>
+              </div>
+
+              <h1 class="mt-4 text-4xl md:text-5xl font-semibold tracking-tight">
+                <span class="block">Build fast, clean,</span>
+                <span class="block">and scalable web apps.</span>
+              </h1>
+
+              <p class="mt-4 text-slate-600 dark:text-slate-300 leading-relaxed">
+                Tulis 1–2 kalimat tentang kamu, fokus ke impact.
+                Contoh: “Saya bikin dashboard ERP internal + automasi approval + report realtime.”
+              </p>
+
+              <div class="mt-6 flex flex-wrap gap-2">
+                <a href="#projects" class="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-soft">
+                  Projects
+                </a>
+                <a href="#contact" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 shadow-insetTop">
+                  Contact
+                </a>
+              </div>
+
+              <div class="mt-5 flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+                <button id="btnCopyEmail" type="button" class="inline-flex items-center gap-2 hover:underline">
+                  <i class="fa-solid fa-copy"></i> Copy email
+                </button>
+                <span class="text-slate-300 dark:text-slate-700">•</span>
+                <a id="lnkGithub" class="hover:underline" href="#" aria-label="GitHub"><i class="fa-brands fa-github"></i> GitHub</a>
+                <span class="text-slate-300 dark:text-slate-700">•</span>
+                <a id="lnkLinkedin" class="hover:underline" href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin"></i> LinkedIn</a>
+                <span class="text-slate-300 dark:text-slate-700">•</span>
+                <a id="lnkInstagram" class="hover:underline" href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i> Instagram</a>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5">
+              <div class="grid gap-4">
+
+                <!-- 3D Spline -->
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft overflow-hidden card-hover">
+                  <div class="relative">
+                    <div class="aspect-[4/3] w-full">
+                      <spline-viewer id="splineHero" class="w-full h-full" url=""></spline-viewer>
+                    </div>
+                    <div id="splineFallback" class="absolute inset-0 grid place-items-center p-6 text-center bg-white/60 dark:bg-slate-950/50 backdrop-blur">
+                      <div class="max-w-sm">
+                        <div class="text-sm font-semibold">3D Preview</div>
+                        <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                          Isi <span class="font-mono">PROFILE.splineUrl</span> atau pakai demo.
+                        </p>
+                        <div class="mt-3 flex items-center justify-center">
+                          <button id="btnSplineDemo" class="px-3 py-2 rounded-xl text-xs bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-soft">Use demo</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Minimal chips -->
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <span class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950/30">10+ Projects</span>
+                  <span class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950/30">3+ Years</span>
+                  <span class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-950/30">ERP • Automation</span>
+                </div>
+
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section id="about" class="py-12 border-t border-slate-200/70 dark:border-slate-800/70">
+      <div class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5">
+          <h2 class="text-2xl font-semibold">About</h2>
+          <p class="mt-3 text-slate-600 dark:text-slate-300 leading-relaxed">
+            Jelaskan “siapa kamu” dan value yang kamu bawa (impact, speed, accuracy, maintainability).
+          </p>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+              <div class="font-semibold">What I do</div>
+              <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Dashboard, workflow approval, CRUD + audit, report realtime.</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+              <div class="font-semibold">How I work</div>
+              <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Need → skema data → prototipe → hardening.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Skills -->
+    <section id="skills" class="py-12 border-t border-slate-200/70 dark:border-slate-800/70">
+      <div>
+        <h2 class="text-2xl font-semibold">Skills</h2>
+        <p class="mt-2 text-slate-600 dark:text-slate-300">Stack yang sering dipakai.</p>
+      </div>
+
+      <div class="mt-6 grid md:grid-cols-3 gap-4">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+          <div class="font-semibold">Frontend</div>
+          <div class="mt-3 flex flex-wrap gap-2 text-xs">
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">Tailwind</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">HTML</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">JS</span>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+          <div class="font-semibold">Backend</div>
+          <div class="mt-3 flex flex-wrap gap-2 text-xs">
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">Apps Script</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">PHP</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">REST</span>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+          <div class="font-semibold">Data</div>
+          <div class="mt-3 flex flex-wrap gap-2 text-xs">
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">Sheets</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">Excel</span>
+            <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900">Reporting</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projects -->
+    <section id="projects" class="py-12 border-t border-slate-200/70 dark:border-slate-800/70">
+      <div class="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h2 class="text-2xl font-semibold">Projects</h2>
+          <p class="mt-2 text-slate-600 dark:text-slate-300">Pilih 6–10 terbaik, tulis impact & scope.</p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button class="filterBtn px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900" data-tag="all">All</button>
+          <button class="filterBtn px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900" data-tag="dashboard">Dashboard</button>
+          <button class="filterBtn px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900" data-tag="automation">Automation</button>
+          <button class="filterBtn px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900" data-tag="erp">ERP</button>
+        </div>
+      </div>
+
+      <!-- Featured (simple carousel, no JS) -->
+      <div class="mt-6">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Featured</div>
+        <div id="featuredRow" class="mt-2 flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2"></div>
+      </div>
+
+      <div id="projectGrid" class="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Experience -->
+    <section id="experience" class="py-12 border-t border-slate-200/70 dark:border-slate-800/70">
+      <h2 class="text-2xl font-semibold">Experience</h2>
+      <p class="mt-2 text-slate-600 dark:text-slate-300">Ringkas: role → hasil terukur.</p>
+
+      <div class="mt-6 space-y-4">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="font-semibold">Company / Project Name</div>
+              <div class="text-sm text-slate-600 dark:text-slate-300">Role • 2024 — Now</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-full border border-slate-200 dark:border-slate-800">Full-time</span>
+          </div>
+          <ul class="mt-3 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5 space-y-1">
+            <li>Build dashboard realtime untuk monitoring order & produksi.</li>
+            <li>Automasi approval untuk mengurangi kerja manual.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="py-12 border-t border-slate-200/70 dark:border-slate-800/70">
+      <div class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5">
+          <h2 class="text-2xl font-semibold">Contact</h2>
+          <p class="mt-2 text-slate-600 dark:text-slate-300">Email / WA paling simpel. Form ini pakai <span class="font-mono">mailto</span>.</p>
+
+          <div class="mt-4 space-y-2 text-sm">
+            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <i class="fa-solid fa-envelope"></i>
+              <span id="emailText">you@email.com</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <i class="fa-brands fa-whatsapp"></i>
+              <a class="hover:underline" href="#" id="waLink">WhatsApp</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft p-5">
+            <form id="contactForm" class="grid gap-3">
+              <div class="grid md:grid-cols-2 gap-3">
+                <label class="grid gap-1 text-sm">
+                  <span class="text-slate-600 dark:text-slate-300">Name</span>
+                  <input class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 outline-none focus:ring-2 focus:ring-slate-400/25"
+                         name="name" placeholder="Your name" />
+                </label>
+                <label class="grid gap-1 text-sm">
+                  <span class="text-slate-600 dark:text-slate-300">Email</span>
+                  <input class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 outline-none focus:ring-2 focus:ring-slate-400/25"
+                         name="email" placeholder="you@email.com" />
+                </label>
+              </div>
+
+              <label class="grid gap-1 text-sm">
+                <span class="text-slate-600 dark:text-slate-300">Message</span>
+                <textarea class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 outline-none focus:ring-2 focus:ring-slate-400/25 min-h-[120px]"
+                          name="message" placeholder="Tell me about your project..."></textarea>
+              </label>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-soft">
+                  Send
+                </button>
+                <div id="toast" class="hidden text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"></div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="py-10 border-t border-slate-200/70 dark:border-slate-800/70">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-sm text-slate-600 dark:text-slate-300">
+        <div>© <span id="yearNow"></span> <span id="footerName">Your Name</span>.</div>
+        <div class="flex items-center gap-3">
+          <a class="hover:underline" href="#home">Back to top</a>
+          <span class="text-slate-300 dark:text-slate-700">•</span>
+          <a class="hover:underline" href="#">Download CV</a>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Project Modal -->
+  <div id="modal" class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-black/50"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+      <div class="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-soft overflow-hidden">
+        <div class="p-4 border-b border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between">
+          <div class="font-semibold" id="modalTitle">Project</div>
+          <button id="modalClose" class="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="p-5">
+          <p id="modalDesc" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+          <div id="modalTags" class="mt-4 flex flex-wrap gap-2 text-xs"></div>
+          <div class="mt-5 flex gap-2 flex-wrap">
+            <a id="modalDemo" class="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-soft" href="#" target="_blank" rel="noreferrer">Demo</a>
+            <a id="modalRepo" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900" href="#" target="_blank" rel="noreferrer">Repo</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Customize these ======
+    const PROFILE = {
+      name: "Your Name",
+      init: "YN",
+      roleLine: "Backend • Web App • Automation",
+      email: "you@email.com",
+      whatsapp: "https://wa.me/62XXXXXXXXXXX",
+      splineUrl: "", // Paste Spline Viewer URL (scene.splinecode)
+      socials: {
+        github: "#",
+        linkedin: "#",
+        instagram: "#"
+      }
+    };
+
+    const PROJECTS = [
+      { title:"ERP Dashboard — Order & Production", tags:["erp","dashboard"], desc:"Dashboard ERP-style untuk tracking order, produksi, gudang. RBAC + sticky table + realtime view.", demo:"#", repo:"#" },
+      { title:"Approval Workflow — SPK / PHJ", tags:["erp","automation"], desc:"Sistem approval bertingkat + audit log + notifikasi. Validasi input ketat, data history rapi.", demo:"#", repo:"#" },
+      { title:"Report Generator — PDF + Excel Export", tags:["automation","dashboard"], desc:"Generate invoice/report print-ready, export Excel, dan rekonsiliasi data cepat.", demo:"#", repo:"#" }
+    ];
+
+    const DEMO_SPLINE_URL = "https://prod.spline.design/LEvjG3OETYd2GsRw/scene.splinecode";
+    // ============================
+
+    const $ = (s, p=document) => p.querySelector(s);
+    const $$ = (s, p=document) => Array.from(p.querySelectorAll(s));
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;").replaceAll("'","&#039;");
+    }
+
+    // Fill profile
+    document.title = `Portfolio — ${PROFILE.name}`;
+    $("#brandName").textContent = PROFILE.name;
+    $("#footerName").textContent = PROFILE.name;
+    $("#logoInit").textContent = PROFILE.init;
+    $("#roleLine").textContent = PROFILE.roleLine;
+    $("#emailText").textContent = PROFILE.email;
+    $("#waLink").href = PROFILE.whatsapp;
+
+    $("#lnkGithub").href = PROFILE.socials.github;
+    $("#lnkLinkedin").href = PROFILE.socials.linkedin;
+    $("#lnkInstagram").href = PROFILE.socials.instagram;
+
+    $("#yearNow").textContent = new Date().getFullYear();
+
+    // Theme
+    const THEME_KEY = "theme";
+    function setTheme(mode){
+      const root = document.documentElement;
+      if (mode === "dark") root.classList.add("dark");
+      else root.classList.remove("dark");
+      localStorage.setItem(THEME_KEY, mode);
+      $("#btnTheme").innerHTML = mode === "dark"
+        ? '<i class="fa-solid fa-sun"></i>'
+        : '<i class="fa-solid fa-moon"></i>';
+    }
+    const saved = localStorage.getItem(THEME_KEY);
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setTheme(saved || (prefersDark ? "dark" : "light"));
+
+    $("#btnTheme").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      setTheme(isDark ? "light" : "dark");
+    });
+
+    // Mobile menu
+    $("#btnMenu").addEventListener("click", () => $("#mobileMenu").classList.toggle("hidden"));
+    $$("#mobileMenu a").forEach(a => a.addEventListener("click", () => $("#mobileMenu").classList.add("hidden")));
+
+    // Active nav
+    const sections = ["home","about","skills","projects","experience","contact"].map(id => document.getElementById(id));
+    const navlinks = $$(".navlink");
+    function markActive(){
+      const y = window.scrollY + 120;
+      let current = "home";
+      for (const s of sections){ if (s && s.offsetTop <= y) current = s.id; }
+      navlinks.forEach(a => {
+        const href = a.getAttribute("href") || "";
+        const is = href === `#${current}`;
+        a.classList.toggle("bg-slate-100", is);
+        a.classList.toggle("dark:bg-slate-900", is);
+      });
+    }
+    window.addEventListener("scroll", markActive, {passive:true});
+    markActive();
+
+    // Spline init
+    function initSpline(){
+      const viewer = $("#splineHero");
+      const fallback = $("#splineFallback");
+      const btnDemo = $("#btnSplineDemo");
+      if (!viewer || !fallback) return;
+
+      const url = (PROFILE.splineUrl || "").trim();
+      if (url){
+        viewer.setAttribute("url", url);
+        fallback.classList.add("hidden");
+      }
+
+      btnDemo && btnDemo.addEventListener("click", () => {
+        viewer.setAttribute("url", DEMO_SPLINE_URL);
+        fallback.classList.add("hidden");
+      });
+    }
+    initSpline();
+
+    // Toast
+    function toast(msg){
+      const t = $("#toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add("hidden"), 2200);
+    }
+
+    // Copy email
+    $("#btnCopyEmail").addEventListener("click", async () => {
+      try{
+        await navigator.clipboard.writeText(PROFILE.email);
+        toast("Email copied ✅");
+      }catch(e){
+        toast("Gagal copy (browser restriction)");
+      }
+    });
+
+    // Featured row (simple)
+    function renderFeatured(){
+      const row = $("#featuredRow");
+      if (!row) return;
+      const list = PROJECTS.slice(0, Math.min(6, PROJECTS.length));
+      row.innerHTML = list.map(p => {
+        const tags = (p.tags||[]).map(t => `<span class="px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-900">${escapeHtml(t)}</span>`).join("");
+        return `
+          <button class="snap-start shrink-0 w-[320px] md:w-[360px] text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft card-hover p-5"
+                  data-open-project="${escapeHtml(p.title)}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="font-semibold">${escapeHtml(p.title)}</div>
+              <i class="fa-solid fa-arrow-right text-slate-400"></i>
+            </div>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-3">${escapeHtml(p.desc)}</p>
+            <div class="mt-4 flex flex-wrap gap-2 text-xs text-slate-700 dark:text-slate-200">${tags}</div>
+          </button>
+        `;
+      }).join("");
+
+      row.querySelectorAll("[data-open-project]").forEach(btn => {
+        btn.addEventListener("click", () => openModal(btn.getAttribute("data-open-project")));
+      });
+    }
+
+    // Projects grid + filter
+    const grid = $("#projectGrid");
+    let currentTag = "all";
+
+    function projectCard(p){
+      const tags = (p.tags||[]).map(t => `<span class="px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-900">${escapeHtml(t)}</span>`).join("");
+      return `
+        <button class="projectCard text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 shadow-soft card-hover p-5"
+                data-title="${escapeHtml(p.title)}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="font-semibold">${escapeHtml(p.title)}</div>
+            <i class="fa-solid fa-arrow-up-right-from-square text-slate-400"></i>
+          </div>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-3">${escapeHtml(p.desc)}</p>
+          <div class="mt-4 flex flex-wrap gap-2 text-xs text-slate-700 dark:text-slate-200">${tags}</div>
+        </button>
+      `;
+    }
+
+    function renderProjects(){
+      if (!grid) return;
+      const list = PROJECTS.filter(p => currentTag === "all" ? true : (p.tags||[]).includes(currentTag));
+      grid.innerHTML = list.map(projectCard).join("") || `
+        <div class="col-span-full rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-600 dark:text-slate-300">
+          No projects.
+        </div>
+      `;
+      $$(".projectCard").forEach(btn => btn.addEventListener("click", () => openModal(btn.dataset.title)));
+    }
+
+    $$(".filterBtn").forEach(b => {
+      b.addEventListener("click", () => {
+        currentTag = b.dataset.tag;
+        $$(".filterBtn").forEach(x => x.classList.remove("bg-slate-900","text-white","dark:bg-white","dark:text-slate-900"));
+        b.classList.add("bg-slate-900","text-white","dark:bg-white","dark:text-slate-900");
+        renderProjects();
+      });
+    });
+    $$(".filterBtn")[0]?.classList.add("bg-slate-900","text-white","dark:bg-white","dark:text-slate-900");
+
+    // Modal
+    const modal = $("#modal");
+    function openModal(title){
+      const p = PROJECTS.find(x => x.title === title);
+      if (!p) return;
+      $("#modalTitle").textContent = p.title;
+      $("#modalDesc").textContent = p.desc;
+      $("#modalDemo").href = p.demo || "#";
+      $("#modalRepo").href = p.repo || "#";
+      $("#modalTags").innerHTML = (p.tags||[]).map(t => `<span class="px-2 py-1 rounded-full border border-slate-200 dark:border-slate-800">${escapeHtml(t)}</span>`).join("");
+      modal.classList.remove("hidden");
+    }
+    function closeModal(){ modal.classList.add("hidden"); }
+    $("#modalClose").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => { if (e.target === modal.firstElementChild) closeModal(); });
+    window.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeModal(); });
+
+    // Contact form (mailto)
+    $("#contactForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = new FormData(e.target);
+      const name = String(data.get("name") || "").trim();
+      const email = String(data.get("email") || "").trim();
+      const msg = String(data.get("message") || "").trim();
+      const subject = encodeURIComponent(`Portfolio Contact — ${name || "(no name)"}`);
+      const body = encodeURIComponent(`Name: ${name}
+Email: ${email}
+
+${msg}`);
+      window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${body}`;
+      toast("Opening mail client…");
+    });
+
+    // Init
+    renderFeatured();
+    renderProjects();
+  </script>
+</body>
+</html>
