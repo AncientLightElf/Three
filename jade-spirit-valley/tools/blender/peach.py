@@ -13,7 +13,7 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1] / "tex
 import generate as tx  # noqa: E402
 from pbr import jpg, png, write  # noqa: E402
 
-OUT = sys.argv[1]; r = np.random.default_rng(12); TAU = 2 * np.pi; unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9); lin = tx.lin
+OUT = sys.argv[1] if len(sys.argv) > 1 else "."; r = np.random.default_rng(12); TAU = 2 * np.pi; unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9); lin = tx.lin
 
 
 # --- blossom atlas: 3 x 3 cells ---------------------------------------------------------------
@@ -112,19 +112,24 @@ def bark():
 
 
 # --- structure --------------------------------------------------------------------------------
-def skeleton():
+def peach_limbs(chain, pos, at):
+    t = chain([(0, -.25, 0), (.10, .35, .04), (.34, .85, -.10), (.20, 1.35, -.28), (-.12, 1.75, -.12)])
+    a = chain([pos[t], (-.75, 2.15, .12), (-1.55, 2.35, .55), (-2.35, 2.85, .50)], t); chain([pos[t], (.02, 2.35, -.30), (.42, 2.95, -.75), (.35, 3.75, -1.05)], t); b = at(1.25, t); chain([pos[b], (.75, 1.75, -.05), (1.45, 1.95, .45), (2.35, 2.45, .55), (2.95, 2.55, 1.05)], b); m = a - 8; chain([pos[m], (-1.35, 2.95, .85), (-1.25, 3.65, 1.25)], m)
+    b2 = at(1.55, t); chain([pos[b2], (.25, 2.05, .55), (.55, 2.45, 1.35), (.35, 2.95, 1.95)], b2); chain([pos[a - 3], (-2.1, 2.55, -.35), (-2.3, 2.75, -1.25)], a - 3)
+
+
+def skeleton(pose=None, blobs=None, per=560, low=2.0, trunk=.235, twig=.006):
     """trunk and scaffold limbs are posed, everything finer grows towards attraction points in a lopsided crown"""
     pos, par = [], []
     def chain(p, start=-1, step=.16):
         p = np.asarray(p, float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; q = CubicSpline(L, p)(np.linspace(0, L[-1], max(3, int(L[-1] / step)))); last = start
         for v in q[(1 if start >= 0 else 0):]: pos.append(v); par.append(last); last = len(pos) - 1
         return last
-    t = chain([(0, -.25, 0), (.10, .35, .04), (.34, .85, -.10), (.20, 1.35, -.28), (-.12, 1.75, -.12)]); at = lambda h: min(range(t + 1), key=lambda i: abs(pos[i][1] - h))
-    a = chain([pos[t], (-.75, 2.15, .12), (-1.55, 2.35, .55), (-2.35, 2.85, .50)], t); chain([pos[t], (.02, 2.35, -.30), (.42, 2.95, -.75), (.35, 3.75, -1.05)], t); b = at(1.25); chain([pos[b], (.75, 1.75, -.05), (1.45, 1.95, .45), (2.35, 2.45, .55), (2.95, 2.55, 1.05)], b); m = a - 8; chain([pos[m], (-1.35, 2.95, .85), (-1.25, 3.65, 1.25)], m)
-    b2 = at(1.55); chain([pos[b2], (.25, 2.05, .55), (.55, 2.45, 1.35), (.35, 2.95, 1.95)], b2); chain([pos[a - 3], (-2.1, 2.55, -.35), (-2.3, 2.75, -1.25)], a - 3)
-    blobs = [((-2.5, 3.3, .3), (1.7, 1.0, 1.4)), ((.3, 4.2, -.9), (1.5, 1.1, 1.4)), ((2.7, 2.9, .8), (1.6, .85, 1.3)), ((-1.0, 4.0, 1.2), (1.3, .95, 1.2)), ((.6, 3.3, 1.9), (1.3, .85, 1.1)), ((-2.2, 3.1, -1.3), (1.2, .8, 1.1)), ((1.5, 3.7, -.2), (1.1, .8, 1.1))]; att = []
-    for c, s in blobs: q = unit(r.normal(size=(560, 3))) * r.random((560, 1)) ** .42; att.append(np.array(c) + q * s)
-    att = np.concatenate(att); att = att[att[:, 1] > 2.0]
+    at = lambda h, top: min(range(top + 1), key=lambda i: abs(pos[i][1] - h))
+    (pose or peach_limbs)(chain, pos, at)
+    blobs = blobs or [((-2.5, 3.3, .3), (1.7, 1.0, 1.4)), ((.3, 4.2, -.9), (1.5, 1.1, 1.4)), ((2.7, 2.9, .8), (1.6, .85, 1.3)), ((-1.0, 4.0, 1.2), (1.3, .95, 1.2)), ((.6, 3.3, 1.9), (1.3, .85, 1.1)), ((-2.2, 3.1, -1.3), (1.2, .8, 1.1)), ((1.5, 3.7, -.2), (1.1, .8, 1.1))]; att = []
+    for c, s in blobs: q = unit(r.normal(size=(per, 3))) * r.random((per, 1)) ** .42; att.append(np.array(c) + q * s)
+    att = np.concatenate(att); att = att[att[:, 1] > low]
     for _ in range(90):
         P = np.array(pos); d, i = cKDTree(P).query(att); far = d > .26; att, d, i = att[far], d[far], i[far]; ok = d < 1.6
         if not ok.any(): break
@@ -133,9 +138,9 @@ def skeleton():
             prev = unit(P[k] - P[par[k]]) if par[k] >= 0 else np.array([0, 1, 0]); v = unit(unit(G[k]) + .35 * prev + r.normal(0, .22, 3) + [0, .04, 0]); n = P[k] + v * .15
             if cKDTree(P).query(n)[0] > .07: pos.append(n); par.append(int(k))
     P, par = np.array(pos), np.array(par); kids = [[] for _ in P]; [kids[p].append(i) for i, p in enumerate(par) if p >= 0]; rad = np.zeros(len(P)); order = np.argsort(-np.arange(len(P)))
-    e = np.log(sum(not k for k in kids)) / np.log(.235 / .006)   # pipe model: 6 mm twigs add up to a 47 cm trunk
-    for i in order: rad[i] = .006 if not kids[i] else sum(rad[k] ** e for k in kids[i]) ** (1 / e)
-    rad = np.maximum(rad, .005); return P, par, kids, rad
+    e = np.log(sum(not k for k in kids)) / np.log(trunk / twig)   # pipe model: 6 mm twigs add up to a 47 cm trunk
+    for i in order: rad[i] = twig if not kids[i] else sum(rad[k] ** e for k in kids[i]) ** (1 / e)
+    rad = np.maximum(rad, twig * .8); return P, par, kids, rad
 
 
 def strands(P, par, kids, rad):
@@ -199,6 +204,7 @@ def build(l, S):
     write(f"{OUT}/peach_lod{l}.glb", f"peach_lod{l}", prims); return [len(p["F"]) for p in prims]
 
 
-ATLAS, BARK, S = atlas(), bark(), skeleton()
-if "--atlas" in sys.argv: ATLAS[0].save(f"{OUT}/peach_atlas.png")
-for l in range(3): print(l, build(l, S), flush=True)
+if __name__ == "__main__":
+    ATLAS, BARK, S = atlas(), bark(), skeleton()
+    if "--atlas" in sys.argv: ATLAS[0].save(f"{OUT}/peach_atlas.png")
+    for l in range(3): print(l, build(l, S), flush=True)

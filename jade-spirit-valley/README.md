@@ -1,4 +1,4 @@
-# Jade Spirit Valley
+# Immortal Cultivations Realm
 
 Prototipe dunia kultivasi yang bisa dijelajahi: TypeScript, Three.js, Vite. Peta 2 × 2 km ini adalah **pesisir tenggara sebuah benua**; laut hanya di sisi tenggara, daratan dan pegunungan menerus ke barat dan utara.
 
