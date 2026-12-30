@@ -12,8 +12,8 @@ export class Grass {
   constructor(scene: THREE.Scene, private hf: Heightfield, private surf: SurfaceSet, atlas: THREE.Texture, q: Quality) {
     const reach = 60 * Math.sqrt(q.lod);
     this.ring(scene, atlas, q.grass[0], q.lawn, 0, 1, q.msaa > 0);
-    this.ring(scene, atlas, q.grass[1], reach * 0.9, q.lawn * 0.55, 1.25, q.msaa > 0);
-    this.ring(scene, atlas, q.grass[2], reach * 2.4, reach * 0.5, 2.2, q.msaa > 0);
+    this.ring(scene, atlas, q.grass[1], q.meadow[0], q.lawn * 0.55, q.meadow[1], q.msaa > 0);
+    if (q.grass[2]) this.ring(scene, atlas, q.grass[2], reach * 2.4, reach * 0.5, 2.2, q.msaa > 0);
   }
 
   update(cam: THREE.Vector3) { for (const r of this.rings) { r.cam.value.set(cam.x, cam.z); r.mesh.visible = this.hf.within(cam, r.radius); } }
@@ -85,7 +85,7 @@ export class Grass {
         .replace('#include <common>', '#include <common>\nvarying vec4 vG; varying vec3 vRoot; varying float vShade;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.74, .88, .62), vec3(1.16, 1.06, .74), vG.y) * (.85 + .3 * vG.w), vG.z);
-          { float far = min(length(vJadeW - cameraPosition), 40.) / 40.; diffuseColor.a *= mix(1. + .8 * far, 1. - .42 * far, smoothstep(.25, .95, vG.x + (fract(sin(dot(floor(vMapUv * 300.), vec2(12.99, 78.23))) * 43758.5) - .5) * .35)); } // thin blades survive minification
+          { float far = min(length(vJadeW - cameraPosition), 40.) / 40.; diffuseColor.a *= mix(1. + .9 * far, 1. + .25 * far, smoothstep(.25, .95, vG.x + (fract(sin(dot(floor(vMapUv * 300.), vec2(12.99, 78.23))) * 43758.5) - .5) * .35)); } // thin blades survive minification
           diffuseColor.rgb = mix(vRoot * mix(.70, 1.12, vG.x), diffuseColor.rgb * vec3(.80, .92, .84), vG.z > .5 ? smoothstep(.0, .75, vG.x) * .80 : smoothstep(.0, .3, vG.x));
           diffuseColor.rgb *= mix(1., vShade, vG.z);
           float leafOcc = mix(.55, 1., vG.x);`));

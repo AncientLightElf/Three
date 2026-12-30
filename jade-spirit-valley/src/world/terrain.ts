@@ -80,7 +80,7 @@ export class Terrain {
   private material(s: SurfaceSet) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const cave = this.hf.layout.cave;
-    mat.defines = { ...mat.defines, NEAR_DETAIL: this.detail ? '16.' : '8.', ...(this.detail && { CLIFF_DETAIL: '' }) };
+    mat.defines = { ...mat.defines, NEAR_DETAIL: this.detail ? '16.' : '5.', ...(this.detail && { CLIFF_DETAIL: '' }) };
     return patch(mat, 'terrain', (sh) => {
       Object.assign(sh.uniforms, s.uniforms, {
         uNormalTex: { value: this.hf.normalTex }, uPaddyTex: { value: this.hf.paddyTex }, uFlowTex: { value: this.hf.flowTex },
