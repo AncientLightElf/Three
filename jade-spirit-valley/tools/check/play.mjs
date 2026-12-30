@@ -13,6 +13,7 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
 (async () => {
   const url = process.argv[2], b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 480, height: 270 } });
   p.on('pageerror', (e) => ok('no page error', false, e.message));
+  p.on('console', (m) => { if (m.type() === 'error') ok('no console error', false, m.text().slice(0, 300)); });
   await p.goto(`${url}?test&q=low`); await ready(p);
   const L = await p.evaluate(() => window.game.hf.layout), town = L.medieval;
   let r = await run(p, ['KeyW'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('walk', r.d > 3.5 && r.d < 5 && r.to[2] < r.from[2], r.d.toFixed(2));
