@@ -21,3 +21,7 @@ Klip idle, walk, run, jump, fall, land di dalam kedua GLB: Mixamo lewat contoh t
 | `tools/blender/architecture.py` | `barn`, `bridge`, `fence`, `gate`, `house_a`, `house_b`, `lanternpost`, `pavilion`, `pier`, `tower`, `well`, `world_tree_tips` |
 | `tools/blender/medieval.py` | `cargo`, `dock`, `fishing_boat`, `fountain`, `gatehouse`, `guild`, `med_a`, `med_b`, `med_c`, `portal`, `rowboat`, `ship`, `stall`, `wall`, `wizard_tower` |
 | `tools/blender/elven.py` | `elven_bridge`, `elven_cathedral`, `elven_hall`, `elven_lamp`, `elven_plaza`, `elven_rail`, `elven_ring`, `elven_stair`, `elven_throne`, `elven_tower`, `world_tree` |
+| `tools/blender/karst.py` | `karst_pillar_a`, `karst_pillar_b`, `karst_pillar_c`, `karst_wall` (modul 48 m, sambungan kiri–kanan mulus) |
+| `tools/blender/peach.py` | `peach` (pohon persik mekar, 2 material: `bark` dan `blossom`) |
+
+Semua aset `showcase/` berdiri sendiri: GLB 2.0, tekstur PBR metallic-roughness tertanam, 1 unit = 1 m, Y ke atas, titik nol di tanah, LOD 0–2. `peach` membawa atribut `_WIND` (x bobot ayunan, y fase, z getar kelopak, w oklusi tajuk) untuk animasi angin. Tampil di game dengan `?showcase`.

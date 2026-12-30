@@ -55,6 +55,7 @@ async function boot() {
     await new Promise((r) => setTimeout(r));
     const cave = new Cave(scene, hf, surf, assets, colliders), forest = new Forest(scene, hf, q, marks.blocked);
     await forest.build(assets, atlas, leaf, colliders, renderer);
+    if (params.has('showcase')) await (await import('./world/showcase')).showcase(scene, hf, assets, surf, leaf, colliders, q.lod);
     const updateStones = await stones(scene, hf, assets, surf, leaf, colliders, marks, q);
     const grass = new Grass(scene, hf, surf, atlas, q), litter = new Litter(scene, hf, q.litter), day = new DayCycle(renderer, scene, hf.layout, q.shadowRadius, q.shadowSize), water = new Water(scene, hf, pipe, q.ssr);
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);

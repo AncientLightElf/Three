@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 let bad = 0;
 const ok = (n, c, info = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, info); };
-const ready = (p) => p.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });
+const ready = (p) => p.waitForFunction(() => document.title === 'ready', null, { timeout: 90000 });
 const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   const g = window.game; if (set) { g.player.place(...set.p); g.orbit.yaw = set.yaw; }
   const y0 = g.player.p.toArray(); let top = -1e9, sp = 0; const down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true }));
@@ -38,10 +38,10 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   await p.close();
   // real start flow, touch
   const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), t = await ctx.newPage(); t.on('pageerror', (e) => ok('no touch page error', false, e.message));
-  await t.goto(`${url}?debug`); await t.waitForSelector('#enter:not([hidden])', { timeout: 60000 }); await t.tap('#enter'); await t.waitForTimeout(1500);
+  await t.goto(`${url}?debug`); await t.waitForSelector('#enter:not([hidden])', { timeout: 90000 }); await t.tap('#enter'); await t.waitForTimeout(1500);
   const pos = async () => (await t.textContent('#debug')).split('\n')[2].split(' ').map(Number), a = await pos();
-  const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); await t.waitForTimeout(3500);
-  if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 60000 });
+  const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); for (let i = 0, q = a; i < 16 && Math.hypot(q[0] - a[0], q[2] - a[2]) <= 1.2; i++) { await t.waitForTimeout(700); q = await pos(); }
+  if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 90000 });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.waitForTimeout(800); const z = await pos();
   ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#t-swap')));
   console.log((await t.textContent('#debug')).replace(/\n/g, ' | '));

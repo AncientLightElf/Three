@@ -117,7 +117,7 @@ export class Terrain {
           if (wFor > .01) { Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = forestGround(F.col, S.col, .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
           S = surfMix(S, F, wFor); }
           // worn patches: bare earth ringed by small stones, more of them beside paths
-          float bare = wRock > .99 || dist > 250. ? 0. : smoothstep(.55, .70, jFbm(vJadeW.xz * .24 + 40.) + (fine - .5) * .16 + verge * .16 - wFor * .05) * (1. - wRock) * (1. - smoothstep(140., 260., dist));
+          float bare = wRock > .99 || dist > 250. ? 0. : smoothstep(.61, .75, jFbm(vJadeW.xz * .24 + 40.) + (fine - .5) * .16 + verge * .16 - wFor * .05) * (1. - wRock) * (1. - smoothstep(140., 260., dist));
           if (bare > .01) { Surf E = surfTop(L_SOIL, vJadeW, tN, dist); E.col = mix(vec3(dot(E.col, vec3(.3, .5, .2))), E.col, .55) * vec3(1.12, 1.10, .92) + vec3(.022, .021, .012); if (dist < 60.) { Surf P = surfTop(L_GRAVEL, vJadeW, tN, dist, 1.7); P.col *= vec3(.80, .77, .70); E = surfMix(E, P, smoothstep(.50, .76, fine + verge * .18) * .8); } S = surfMix(S, E, bare * mix(.82, .5, smoothstep(30., 110., dist))); }
           if (wWet > .01) S = surfMix(S, surfTop(L_GRAVEL, vJadeW, tN, dist), wWet);
           vec4 zone = texture2D(uFlowTex, muv);
