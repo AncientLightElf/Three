@@ -4,6 +4,7 @@ import type { Heightfield } from './heightfield';
 
 /** Pebbles along paths and banks and fallen leaves under trees, wrapped around the camera like the grass. */
 export class Litter {
+  private meshes: { mesh: THREE.Mesh; radius: number }[] = [];
   private cam = { value: new THREE.Vector2() };
 
   constructor(scene: THREE.Scene, private hf: Heightfield, count: number) {
@@ -14,7 +15,10 @@ export class Litter {
     this.ring(scene, new THREE.PlaneGeometry(2, 2, 2, 1).rotateX(-Math.PI / 2), Math.round(count * 1.4), 13, false);
   }
 
-  update(c: THREE.Vector3) { this.cam.value.set(c.x, c.z); }
+  update(c: THREE.Vector3) {
+    this.cam.value.set(c.x, c.z);
+    for (const { mesh, radius } of this.meshes) mesh.visible = this.hf.within(c, radius);
+  }
 
   private ring(scene: THREE.Scene, base: THREE.BufferGeometry, count: number, radius: number, stone: boolean) {
     const g = new THREE.InstancedBufferGeometry();
@@ -53,5 +57,6 @@ export class Litter {
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false; m.receiveShadow = true;
     scene.add(m);
+    this.meshes.push({ mesh: m, radius });
   }
 }

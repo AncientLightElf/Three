@@ -7,7 +7,7 @@ import { GROUND_GLSL, LAYERS, type SurfaceSet } from './surfaces';
 
 /** Camera-following tufts placed in the vertex shader: grass, flowers, reeds, rice, wheat and cabbage follow the baked masks. */
 export class Grass {
-  private rings: { mesh: THREE.Mesh; cam: { value: THREE.Vector2 } }[] = [];
+  private rings: { mesh: THREE.Mesh; cam: { value: THREE.Vector2 }; radius: number }[] = [];
 
   constructor(scene: THREE.Scene, private hf: Heightfield, private surf: SurfaceSet, atlas: THREE.Texture, q: Quality) {
     const reach = 60 * Math.sqrt(q.lod);
@@ -16,7 +16,7 @@ export class Grass {
     this.ring(scene, atlas, q.grass[2], reach * 2.4, reach * 0.5, 2.2, q.msaa > 0);
   }
 
-  update(cam: THREE.Vector3) { for (const r of this.rings) r.cam.value.set(cam.x, cam.z); }
+  update(cam: THREE.Vector3) { for (const r of this.rings) { r.cam.value.set(cam.x, cam.z); r.mesh.visible = this.hf.within(cam, r.radius); } }
 
   private ring(scene: THREE.Scene, map: THREE.Texture, count: number, radius: number, inner: number, size: number, msaa: boolean) {
     const g = new THREE.InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [];
@@ -85,7 +85,7 @@ export class Grass {
         .replace('#include <common>', '#include <common>\nvarying vec4 vG; varying vec3 vRoot; varying float vShade;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.74, .88, .62), vec3(1.16, 1.06, .74), vG.y) * (.85 + .3 * vG.w), vG.z);
-          diffuseColor.a *= 1. + .035 * min(length(vJadeW - cameraPosition), 24.); // thin blades survive minification
+          { float far = min(length(vJadeW - cameraPosition), 40.) / 40.; diffuseColor.a *= mix(1. + .8 * far, 1. - .42 * far, smoothstep(.25, .95, vG.x + (jHash(floor(vMapUv * 300.)) - .5) * .35)); } // thin blades survive minification
           diffuseColor.rgb = mix(vRoot * mix(.70, 1.12, vG.x), diffuseColor.rgb * vec3(.80, .92, .84), vG.z > .5 ? smoothstep(.0, .75, vG.x) * .80 : smoothstep(.0, .3, vG.x));
           diffuseColor.rgb *= mix(1., vShade, vG.z);
           float leafOcc = mix(.55, 1., vG.x);`));
@@ -94,6 +94,6 @@ export class Grass {
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    this.rings.push({ mesh, cam });
+    this.rings.push({ mesh, cam, radius });
   }
 }

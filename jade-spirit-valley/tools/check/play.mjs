@@ -1,5 +1,6 @@
-// usage: node play.cjs <url>   movement, collision and UI checks driven through the real input layer
-const { chromium } = require('playwright');
+// usage: node tools/check/play.mjs <url>   movement, collision and UI checks driven through the real input layer
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
 let bad = 0;
 const ok = (n, c, info = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, info); };
 const ready = (p) => p.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });

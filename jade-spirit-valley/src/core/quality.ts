@@ -35,7 +35,7 @@ export const isTouch = matchMedia('(pointer: coarse)').matches;
 
 export function pickQuality(): Quality {
   const asked = new URLSearchParams(location.search).get('q') as Tier | null;
-  const tier: Tier = asked && asked in PRESETS ? asked : isTouch ? 'low' : 'high';
+  const tier: Tier = asked && Object.hasOwn(PRESETS, asked) ? asked : isTouch ? 'low' : 'high';
   const cap = tier === 'ultra' ? 2 : tier === 'high' ? 1.5 : tier === 'medium' ? 1.25 : 1;
   return { tier, pixelRatio: Math.min(devicePixelRatio, cap), ...PRESETS[tier] };
 }

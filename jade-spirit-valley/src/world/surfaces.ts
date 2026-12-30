@@ -53,7 +53,7 @@ export async function loadSurfaces(base: string, load: (url: string) => Promise<
     Tap surfK; vec3 surfDx, surfDy; // one cell lookup and one set of derivatives per fragment
     void surfInit(vec3 p){
       vec2 u = p.xz * .30 + p.y * .11; float l = (jNoise(u * .21) * .62 + jNoise(u * .67 + 11.) * .38) * 9., i = floor(l); vec2 a = vec2(i, i + 1.) * 2.4;
-      surfK = Tap(fract(sin(vec2(3., 7.) * (i + 1.)) * 43.7), fract(sin(vec2(3., 7.) * (i + 2.)) * 43.7), mat2(cos(a.x), sin(a.x), -sin(a.x), cos(a.x)), mat2(cos(a.y), sin(a.y), -sin(a.y), cos(a.y)), smoothstep(.30, .70, l - i));
+      surfK = Tap(fract(sin(vec2(3., 7.) * (i + 1.)) * 43.7), fract(sin(vec2(3., 7.) * (i + 2.)) * 43.7), mat2(cos(a.x), sin(a.x), -sin(a.x), cos(a.x)), mat2(cos(a.y), sin(a.y), -sin(a.y), cos(a.y)), smoothstep(.39, .61, l - i));
       surfDx = dFdx(p); surfDy = dFdy(p);
     }
     void surfTap(int l, Tap k, vec2 uv, vec2 dx, vec2 dy, out vec4 c, out vec4 n){

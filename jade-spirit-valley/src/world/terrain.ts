@@ -80,7 +80,7 @@ export class Terrain {
   private material(s: SurfaceSet) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const cave = this.hf.layout.cave;
-    if (this.detail) mat.defines = { ...mat.defines, CLIFF_DETAIL: '' };
+    mat.defines = { ...mat.defines, NEAR_DETAIL: this.detail ? '16.' : '8.', ...(this.detail && { CLIFF_DETAIL: '' }) };
     return patch(mat, 'terrain', (sh) => {
       Object.assign(sh.uniforms, s.uniforms, {
         uNormalTex: { value: this.hf.normalTex }, uPaddyTex: { value: this.hf.paddyTex }, uFlowTex: { value: this.hf.flowTex },
@@ -107,7 +107,7 @@ export class Terrain {
           float macro = jFbm(vJadeW.xz * .021), micro = jFbm(vJadeW.xz * .34);
           float steep = 1. - tN.y;
           float wood = smoothstep(.15, .6, tM.b); float wRock = smoothstep(.20, .34, steep + (macro - .5) * .16 + (micro - .5) * .08 - wood * .13);
-          float fine = jNoise(vJadeW.xz * 2.7) * .6 + jNoise(vJadeW.xz * 7.3) * .4;
+          float fine = dist < 110. ? jNoise(vJadeW.xz * 2.7) * .6 + jNoise(vJadeW.xz * 7.3) * .4 : .5;
           float wPath = smoothstep(.36, .60, tM.r + (micro - .5) * .55 + (fine - .5) * .34) * (1. - wRock), verge = smoothstep(.04, .34, tM.r) * (1. - wPath);
           float wWet = smoothstep(.30, .75, tM.g + (micro - .5) * .35) * (1. - wRock);
           float wFor = forestShare(tM.b, macro) * (1. - wRock) * (1. - wPath) * (1. - wWet);
@@ -117,29 +117,29 @@ export class Terrain {
           if (wFor > .01) { Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = forestGround(F.col, S.col, .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
           S = surfMix(S, F, wFor); }
           // worn patches: bare earth ringed by small stones, more of them beside paths
-          float bare = smoothstep(.55, .70, jFbm(vJadeW.xz * .24 + 40.) + (fine - .5) * .16 + verge * .16 - wFor * .05) * (1. - wRock) * (1. - smoothstep(140., 260., dist));
+          float bare = wRock > .99 || dist > 250. ? 0. : smoothstep(.55, .70, jFbm(vJadeW.xz * .24 + 40.) + (fine - .5) * .16 + verge * .16 - wFor * .05) * (1. - wRock) * (1. - smoothstep(140., 260., dist));
           if (bare > .01) { Surf E = surfTop(L_SOIL, vJadeW, tN, dist); E.col = mix(vec3(dot(E.col, vec3(.3, .5, .2))), E.col, .55) * vec3(1.12, 1.10, .92) + vec3(.022, .021, .012); if (dist < 60.) { Surf P = surfTop(L_GRAVEL, vJadeW, tN, dist, 1.7); P.col *= vec3(.80, .77, .70); E = surfMix(E, P, smoothstep(.50, .76, fine + verge * .18) * .8); } S = surfMix(S, E, bare * mix(.82, .5, smoothstep(30., 110., dist))); }
           if (wWet > .01) S = surfMix(S, surfTop(L_GRAVEL, vJadeW, tN, dist), wWet);
           vec4 zone = texture2D(uFlowTex, muv);
           // close-up relief: the same layer again at blade and crumb size
-          if (dist < 16.) { float k = 1. - smoothstep(5., 16., dist); Surf D = surfTop(wFor > .5 ? L_FOREST : bare > .5 ? L_SOIL : L_GRASS, vJadeW, tN, dist, 3.1); S.n = normalize(S.n + (D.n - tN) * .85 * k); S.col *= mix(1., clamp(.42 + D.h * 1.15, .5, 1.5), .75 * k); S.ao *= mix(1., D.ao, .6 * k); }
+          if (dist < NEAR_DETAIL && wRock < .99) { float k = 1. - smoothstep(NEAR_DETAIL * .3, NEAR_DETAIL, dist); Surf D = surfTop(wFor > .5 ? L_FOREST : bare > .5 ? L_SOIL : L_GRASS, vJadeW, tN, dist, 3.1); S.n = normalize(S.n + (D.n - tN) * .85 * k); S.col *= mix(1., clamp(.42 + D.h * 1.15, .5, 1.5), .75 * k); S.ao *= mix(1., D.ao, .6 * k); }
           // soil drinks water near rivers and lakes
           float soak = smoothstep(.03, .45, tM.g + (micro - .5) * .12) * (1. - wRock); S.col *= mix(1., .58, soak); S.rough *= mix(1., .62, soak);
           if (wPath * (1. - zone.a) > .01) S = surfMix(S, surfTop(L_PATH, vJadeW, tN, dist), wPath * (1. - zone.a));
           if (wPath * zone.a > .01) S = surfMix(S, surfTop(L_COBBLE, vJadeW, tN, dist), wPath * zone.a);
           // shape of the wall itself: hollows and ribs from the slope field, rubble where the ground above is cliff
           vec2 px = vec2(5. / (2. * uMapHalf), 0.);
-          vec3 e0 = texture2D(uNormalTex, muv + px.xy).xyz, e1 = texture2D(uNormalTex, muv - px.xy).xyz, e2 = texture2D(uNormalTex, muv + px.yx).xyz, e3 = texture2D(uNormalTex, muv - px.yx).xyz;
-          float curve = clamp((e0.x - e1.x + e2.z - e3.z) * 1.6, -1., 1.), up = 1. - (texture2D(uNormalTex, muv - normalize(tN.xz + 1e-4) * px.x * 2.2).y * 2. - 1.);
+          float up = steep > .03 && wRock < .99 ? 2. - 2. * textureLod(uNormalTex, muv - normalize(tN.xz + 1e-4) * px.x * 2.2, 0.).y : 0.;
           float talus = smoothstep(.30, .46, up + (micro - .5) * .16) * (1. - wRock) * (1. - wPath) * (1. - tM.g) * (1. - zone.b);
           if (talus > .01) { Surf G2 = surfTop(L_GRAVEL, vJadeW, tN, dist, .42); G2.col *= vec3(.98, .95, .88) * (.62 + .5 * macro); S = surfMix(S, G2, talus * smoothstep(.25, .62, micro * .7 + talus * .35) * .9); }
           if (wRock > .01) {
+            float curve = clamp((textureLod(uNormalTex, muv + px.xy, 0.).x - textureLod(uNormalTex, muv - px.xy, 0.).x + textureLod(uNormalTex, muv + px.yx, 0.).z - textureLod(uNormalTex, muv - px.yx, 0.).z) * 1.6, -1., 1.);
             // 64 m relief sheet on the two upright planes: joints, bedding, runnels
             vec2 wa = pow(abs(tN.xz), vec2(4.)); wa /= wa.x + wa.y + 1e-5; vec3 cp = vec3(vJadeW.x + (macro - .5) * 26., vJadeW.y + (jNoise(vJadeW.xz * .011) - .5) * 40., vJadeW.z + (macro - .5) * 26.) / 64., cx = surfDx / 64., cy = surfDy / 64.;
             vec3 ca = textureGrad(uCliff, cp.zy, cx.zy, cy.zy).xyz, cb = textureGrad(uCliff, cp.xy + .37, cx.xy, cy.xy).xyz; vec2 ta = ca.xy * 2. - 1., tb = cb.xy * 2. - 1.;
             float relief = ca.z * wa.x + cb.z * wa.y; vec3 big = vec3(tb.x * wa.y, ta.y * wa.x + tb.y * wa.y, ta.x * wa.x);
             #ifdef CLIFF_DETAIL
-            { ca = textureGrad(uCliff, cp.zy * 3.3 + .21, cx.zy * 3.3, cy.zy * 3.3).xyz; cb = textureGrad(uCliff, cp.xy * 3.3 + .53, cx.xy * 3.3, cy.xy * 3.3).xyz; ta = ca.xy * 2. - 1.; tb = cb.xy * 2. - 1.;
+            if (dist < 700.) { ca = textureGrad(uCliff, cp.zy * 3.3 + .21, cx.zy * 3.3, cy.zy * 3.3).xyz; cb = textureGrad(uCliff, cp.xy * 3.3 + .53, cx.xy * 3.3, cy.xy * 3.3).xyz; ta = ca.xy * 2. - 1.; tb = cb.xy * 2. - 1.;
               relief += (ca.z * wa.x + cb.z * wa.y - .5) * .6; big += vec3(tb.x * wa.y, ta.y * wa.x + tb.y * wa.y, ta.x * wa.x) * .55; }
             #endif
             float upright = smoothstep(.26, .55, steep); vec3 cN = normalize(tN + big * 1.25 * upright);

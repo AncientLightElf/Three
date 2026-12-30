@@ -125,6 +125,12 @@ export class Heightfield {
     return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;
   }
 
+  /** true when some ground within r of p can be close enough to show detail of that radius */
+  within(p: { x: number; y: number; z: number }, r: number) {
+    const e = r * 0.6;
+    return p.y - Math.max(this.height(p.x, p.z), this.height(p.x - e, p.z), this.height(p.x + e, p.z), this.height(p.x, p.z - e), this.height(p.x, p.z + e)) < r;
+  }
+
   normal(x: number, z: number, out = new THREE.Vector3(), e = this.cell) {
     return out.set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)).normalize();
   }
