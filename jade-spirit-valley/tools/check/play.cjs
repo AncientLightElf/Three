@@ -1,0 +1,47 @@
+// usage: node play.cjs <url>   movement, collision and UI checks driven through the real input layer
+const { chromium } = require('playwright');
+let bad = 0;
+const ok = (n, c, info = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, info); };
+const ready = (p) => p.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });
+const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
+  const g = window.game; if (set) { g.player.place(...set.p); g.orbit.yaw = set.yaw; }
+  const y0 = g.player.p.toArray(); let top = -1e9, sp = 0; const down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true }));
+  keys.forEach((k) => down('keydown', k)); for (let i = 0; i < sec * 60; i++) { g.step(1 / 60); top = Math.max(top, g.player.p.y); sp = Math.max(sp, g.player.motion.speed); } keys.forEach((k) => down('keyup', k));
+  const q = g.player.p.toArray(); return { from: y0, to: q, d: Math.hypot(q[0] - y0[0], q[2] - y0[2]), top, sp, ground: g.hf.height(q[0], q[2]), m: { ...g.player.motion } };
+}, [keys, sec, set]);
+(async () => {
+  const url = process.argv[2], b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 480, height: 270 } });
+  p.on('pageerror', (e) => ok('no page error', false, e.message));
+  await p.goto(`${url}?test&q=low`); await ready(p);
+  const L = await p.evaluate(() => window.game.hf.layout), town = L.medieval;
+  let r = await run(p, ['KeyW'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('walk', r.d > 3.5 && r.d < 5 && r.to[2] < r.from[2], r.d.toFixed(2));
+  r = await run(p, ['KeyW', 'ShiftLeft'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('sprint', r.d > 11, r.d.toFixed(2));
+  r = await run(p, ['KeyD'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('strafe right is +x when looking north', r.to[0] - r.from[0] > 3);
+  r = await run(p, ['Space'], 1.5, { p: [town[0], town[1] + 60], yaw: 0 }); ok('jump', r.top - r.from[1] > 1 && r.top - r.from[1] < 1.7 && r.m.grounded, (r.top - r.from[1]).toFixed(2));
+  r = await run(p, ['KeyW', 'ShiftLeft'], 6, { p: [town[0] + 70 * Math.cos(0.75), town[1] + 70 * Math.sin(0.75)], yaw: Math.atan2(-Math.cos(0.75), -Math.sin(0.75)) }); const dw = Math.hypot(r.to[0] - town[0], r.to[2] - town[1]); ok('town wall blocks', dw < town[2], dw.toFixed(1));
+  const v = L.village; r = await run(p, ['KeyW', 'ShiftLeft'], 6, { p: [v[0], v[1] - 34], yaw: 0 }); const dv = Math.hypot(r.to[0] - v[0], r.to[2] - v[1]); ok('village fence blocks', dv < v[2] + 0.5, dv.toFixed(1));
+  r = await run(p, ['KeyW', 'ShiftLeft'], 5, { p: [v[0] - 34, v[1]], yaw: Math.PI / 2 }); ok('village gate is passable', r.to[0] < v[0] - v[2] - 4, r.to[0].toFixed(1));
+  const c = L.cave; r = await run(p, ['KeyW'], 9, { p: [c[0], c[2] + 2], yaw: 0 }); ok('cave can be entered', r.to[2] < c[2] - 12 && Math.abs(r.to[1] - c[1]) < 3 && r.ground > r.to[1] + 8, r.to.map((x) => x.toFixed(1)).join());
+  const pv = L.pavilion; r = await run(p, ['KeyW'], 5, { p: [pv[0] + 12 * Math.sin(0.25), pv[2] + 12 * Math.cos(0.25)], yaw: 0.25 }); ok('pavilion steps climb', r.top > pv[1] + 0.5, (r.top - pv[1]).toFixed(2));
+  const la = L.lakes[0]; r = await run(p, ['KeyW'], 4, { p: [la[0] - 60, la[1]], yaw: 0 }); ok('swims in the lake', r.m.swimming && Math.abs(r.to[1] - la[4]) < 1.9, (r.to[1] - la[4]).toFixed(2));
+  const br = L.bridges[0]; r = await run(p, ['KeyW'], 11, { p: [br[0] + Math.sin(br[2]) * 15, br[1] + Math.cos(br[2]) * 15], yaw: br[2] }); ok('bridge crossed dry', r.d > 20 && !r.m.swimming, r.d.toFixed(1));
+  r = await run(p, ['KeyW', 'ShiftLeft'], 5, { p: [L.town[0] - 52, L.town[1] + L.town[3] - 6], yaw: Math.PI }); ok('dock carries the player over water', r.to[1] > 1.2 && r.to[2] > L.town[1] + L.town[3] + 12, r.to.map((x) => x.toFixed(1)).join());
+  r = await run(p, ['KeyW', 'ShiftLeft'], 5, { p: [-1000, -468], yaw: Math.PI / 2 }); ok('soft border', r.to[0] >= -1006.1, r.to[0].toFixed(1));
+  const tall = await p.evaluate(() => { const g = window.game; let worst = 0; for (let k = 0; k < 40; k++) { const x = -900 + 41 * k, z = -700 + 29 * k; g.player.place(x, z); for (let i = 0; i < 40; i++) g.step(1 / 60); worst = Math.max(worst, g.hf.height(g.player.p.x, g.player.p.z) - g.player.p.y); } return worst; }); ok('never below ground on 40 spots', tall < 0.05, tall.toFixed(3));
+  // portal
+  const po = L.portals[0]; r = await run(p, ['KeyW'], 2.4, { p: [po[1], po[3] + 3.6], yaw: 0 }); ok('portal opens menu', await p.evaluate(() => window.game.hud.menuOpen), r.to.map((x) => x.toFixed(1)).join());
+  await p.click('#portal li:nth-child(2) button'); await p.waitForTimeout(900);
+  const at = await p.evaluate(() => window.game.player.p.toArray()); ok('portal teleports', Math.hypot(at[0] - L.portals[2][1], at[2] - L.portals[2][3]) < 7, at.map((x) => x.toFixed(0)).join());
+  await p.keyboard.press('KeyM'); ok('M opens map', await p.isVisible('#world canvas')); await p.keyboard.press('KeyM');
+  await p.close();
+  // real start flow, touch
+  const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), t = await ctx.newPage(); t.on('pageerror', (e) => ok('no touch page error', false, e.message));
+  await t.goto(`${url}?debug`); await t.waitForSelector('#enter:not([hidden])', { timeout: 60000 }); await t.tap('#enter'); await t.waitForTimeout(1500);
+  const pos = async () => (await t.textContent('#debug')).split('\n')[2].split(' ').map(Number), a = await pos();
+  const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); await t.waitForTimeout(3500);
+  if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 60000 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.waitForTimeout(800); const z = await pos();
+  ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#t-swap')));
+  console.log((await t.textContent('#debug')).replace(/\n/g, ' | '));
+  await b.close(); console.log(bad ? `${bad} FAILED` : 'ALL OK'); process.exit(bad ? 1 : 0);
+})();

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Jade Spirit Valley</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="Dunia 3D Jade Spirit Valley"></canvas>
+    <div id="intro">
+      <h1>Jade Spirit Valley</h1>
+      <div id="bar"><i></i></div>
+      <p id="status" role="status">Memuat lembah…</p>
+      <button id="enter" hidden>Masuk ke lembah</button>
+      <dl>
+        <div><dt>W A S D</dt><dd>Berjalan</dd></div>
+        <div><dt>Mouse</dt><dd>Melihat sekeliling</dd></div>
+        <div><dt>Shift</dt><dd>Sprint</dd></div>
+        <div><dt>Spasi</dt><dd>Lompat</dd></div>
+        <div><dt>C</dt><dd>Ganti karakter</dd></div>
+        <div><dt>M</dt><dd>Peta</dd></div>
+        <div><dt>T</dt><dd>Percepat waktu</dd></div>
+        <div><dt>Scroll</dt><dd>Jarak kamera</dd></div>
+      </dl>
+    </div>
+    <pre id="debug" hidden></pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
