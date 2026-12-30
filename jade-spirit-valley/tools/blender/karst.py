@@ -137,8 +137,6 @@ def shade(P, Nn, C, seed, wall, rays):
 
 
 
-
-
 def mesh_from(V, F):
     me = bpy.data.meshes.new("k"); me.from_pydata(V.tolist(), [], F.tolist()); ob = bpy.data.objects.new("k", me); bpy.context.scene.collection.objects.link(ob); return ob
 
@@ -221,5 +219,6 @@ def build(name, a):
     print(name, stats, flush=True)
 
 
-for n, a in ASSETS.items():
-    if not ONLY or n in ONLY: build(n, a)
+if __name__ == "__main__":
+    for n, a in ASSETS.items():
+        if not ONLY or n in ONLY: build(n, a)
