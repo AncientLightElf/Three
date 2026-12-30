@@ -34,6 +34,14 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   const po = L.portals[0]; r = await run(p, ['KeyW'], 2.4, { p: [po[1], po[3] + 3.6], yaw: 0 }); ok('portal opens menu', await p.evaluate(() => window.game.hud.menuOpen), r.to.map((x) => x.toFixed(1)).join());
   await p.click('#portal li:nth-child(2) button'); await p.waitForTimeout(900);
   const at = await p.evaluate(() => window.game.player.p.toArray()); ok('portal teleports', Math.hypot(at[0] - L.portals[2][1], at[2] - L.portals[2][3]) < 7, at.map((x) => x.toFixed(0)).join());
+  // Qingyun Peak
+  await p.evaluate(() => window.game.teleport(window.game.hf.layout.portals.findIndex(([n]) => n === 'Puncak Qingyun'))); await p.waitForTimeout(900);
+  const qy = L.portals.find(([n]) => n === 'Puncak Qingyun'), top = qy[2], th = Math.PI + 0.477, w = (x, z) => [-222 + x * Math.cos(th) + z * Math.sin(th), -736 - x * Math.sin(th) + z * Math.cos(th)], face = (x, z) => { const [a, c] = w(x, z), [o, q] = w(0, 0); return Math.atan2(o - a, q - c); };
+  r = await run(p, [], 1); ok('arrives on Qingyun Peak', r.m.grounded && Math.abs(r.to[1] - top) < 1.5, r.to.map((x) => x.toFixed(1)).join());
+  for (const [n, x, z] of [['left', -1, 0], ['right', 1, 0], ['front', 0.3, -1]]) { r = await run(p, ['KeyW', 'ShiftLeft', 'Space'], 5, { p: [...w(x * 34, z * 20 - 2), 0, top + 3], yaw: face(x, z) }); ok(`peak rim holds the player: ${n}`, r.to[1] > top - 3, r.to[1].toFixed(1)); }
+  r = await run(p, [], 1.5, { p: [...w(6, 5), 0, top + 1], yaw: 0 }); ok('garden pond has a bed', r.to[1] > top - 2 && r.to[1] < top - 0.6, (r.to[1] - top).toFixed(2));
+  r = await run(p, ['KeyW'], 8, { p: [...w(1.5, -15), 0, top + 0.6], yaw: face(1, 0) }); ok('arch bridge can be crossed', r.top > top + 1.7 && r.d > 14, `${(r.top - top).toFixed(2)} ${r.d.toFixed(1)}`);
+  r = await run(p, [], 1, { p: [...w(24.5, -12.8), 0, top + 5.4], yaw: 0 }); ok('peak pavilion floor', r.m.grounded && r.to[1] > top + 4, (r.to[1] - top).toFixed(2));
   await p.keyboard.press('KeyM'); ok('M opens map', await p.isVisible('#world canvas')); await p.keyboard.press('KeyM');
   await p.close();
   // real start flow, touch

@@ -26,7 +26,7 @@ export class Player {
     m.jumped = m.landed = false;
     const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = -s * y + c * x, dz = -c * y - s * x;
     let top = (sprint ? SPRINT : WALK * (0.35 + 0.65 * amount)) * (amount > 0.05 ? 1 : 0);
-    const depth = this.c.hf.water(this.p.x, this.p.z) - this.p.y;
+    const depth = this.c.water(this.p) - this.p.y;
     m.swimming = depth > 1.12;
     if (m.swimming) top *= 0.42; else if (depth > 0.35) top *= 1 - 0.4 * Math.min(1, depth);
     const acc = m.grounded ? (amount > 0.05 ? 11 : 14) : m.swimming ? 4 : 2.4, k = 1 - Math.exp(-acc * dt);

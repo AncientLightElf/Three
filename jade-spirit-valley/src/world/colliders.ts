@@ -4,6 +4,8 @@ import type { Cave } from './cave';
 import type { Heightfield } from './heightfield';
 
 const CELL = 8;
+/** Raised garden: superellipse |x/a|^e + |(z-cz)/b|^e = 1 in local space, walkable up to `edge`, with a pond at `water` */
+export interface Terrace { inv: THREE.Matrix4; mat: THREE.Matrix4; a: number; b: number; cz: number; e: number; edge: number; y: number; water: number }
 interface Round { x: number; z: number; y0: number; y1: number; r: number }
 export interface Contact { grounded: boolean; normalY: number }
 
@@ -12,6 +14,7 @@ export class Colliders {
   private sites: { bvh: MeshBVH; box: THREE.Box3 }[] = [];
   private rounds = new Map<number, Round[]>();
   cave?: Cave;
+  terrace?: Terrace;
 
   constructor(readonly hf: Heightfield) {}
 
@@ -34,6 +37,13 @@ export class Colliders {
 
   /** Height of natural ground, or -Infinity while inside the cave tunnel. */
   ground(p: THREE.Vector3) { return this.cave?.contains(p) ? -Infinity : this.hf.height(p.x, p.z); }
+
+  /** Water surface at p, or -Infinity on dry land. */
+  water(p: THREE.Vector3) {
+    const t = this.terrace;
+    return t && Math.abs(p.y - t.y) < 6 && this.rim(t, p) < 1 ? t.water : this.hf.water(p.x, p.z);
+  }
+  private rim(t: Terrace, p: THREE.Vector3) { _l.copy(p).applyMatrix4(t.inv); return ((Math.abs(_l.x) / t.a) ** t.e + (Math.abs(_l.z - t.cz) / t.b) ** t.e) ** (1 / t.e); }
 
   /** Push an upright capsule (feet at p) out of everything solid. */
   resolve(p: THREE.Vector3, radius: number, height: number, out: Contact) {
@@ -70,6 +80,17 @@ export class Colliders {
           if (d >= r || d < 1e-5) continue;
           p.x = o.x + (dx / d) * r; p.z = o.z + (dz / d) * r;
         }
+    this.hold(p);
+  }
+
+  /** Keep walkers from stepping off the terrace. */
+  private hold(p: THREE.Vector3) {
+    const t = this.terrace;
+    if (!t || p.y < t.y - 3 || p.y > t.y + 14) return;
+    const r = this.rim(t, p);
+    if (r < t.edge || r > t.edge + 0.12) return;
+    const y = p.y;
+    _l.x *= t.edge / r; _l.z = t.cz + ((_l.z - t.cz) * t.edge) / r; p.copy(_l.applyMatrix4(t.mat)).y = y;
   }
 
   /** Distance along a ray before something solid blocks the camera. */
@@ -88,4 +109,4 @@ export class Colliders {
     return best;
   }
 }
-const _box = new THREE.Box3(), _seg = new THREE.Line3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _tmp = new THREE.Vector3(), _ray = new THREE.Ray(), _n = new THREE.Vector3();
+const _box = new THREE.Box3(), _seg = new THREE.Line3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _tmp = new THREE.Vector3(), _ray = new THREE.Ray(), _n = new THREE.Vector3(), _l = new THREE.Vector3();

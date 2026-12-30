@@ -28,3 +28,15 @@ test('settlements stay far apart', () => {
   const p = [L.village, L.medieval, L.town, [L.elven[0], L.elven[3]]];
   p.forEach((a, i) => p.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 400)));
 });
+
+test('Qingyun garden: everything stands on the terrace and nothing rooted stands in the pond', () => {
+  const Q = JSON.parse(readFileSync(new URL('../public/assets/models/qingyun/qingyun.json', import.meta.url), 'utf8')), [a, b, cz, e] = Q.outline;
+  const rim = (x, z) => ((Math.abs(x) / a) ** e + (Math.abs(z - cz) / b) ** e) ** (1 / e);
+  for (const [k, l] of Object.entries(Q.place)) for (const [x, y, z, , s] of l) {
+    assert.ok([x, y, z, s].every(Number.isFinite) && s > 0, k);
+    assert.ok(rim(x, z) < 1, `${k} ${x} ${z} outside the rim`);
+    if (/tuft|lily|azalea|shrub|bamboo|bodhi|willow|peach|pine|house|portal/.test(k)) assert.ok(y > Q.level - 0.2, `${k} ${x} ${z} under water`);
+  }
+  assert.equal(Q.place.portal.length, 1);
+  assert.ok(Q.water.i.every((i) => i < Q.water.p.length / 3));
+});

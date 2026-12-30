@@ -1,4 +1,5 @@
 import type { Heightfield } from '../world/heightfield';
+import { NAME, PEAK } from '../world/qingyun';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, html = '') => {
   const e = document.createElement(tag);
@@ -32,7 +33,7 @@ export class Hud {
       z('Desa Giok', L.village[0], L.village[1], 60), z('Kota Aldermoor', L.medieval[0], L.medieval[1], 105), z('Pelabuhan Teluk Timur', L.town[0], L.town[1], 100),
       z('Gunung Api', L.volcano[0], L.volcano[1], 150), z('Danau Langit', L.lakes[0][0], L.lakes[0][1], 190), z('Telaga Barat', L.lakes[1][0], L.lakes[1][1], 110),
       z('Paviliun Tebing', L.pavilion[0], L.pavilion[2], 32), z('Gua Kristal', L.cave[0], L.cave[2], 26), z('Puncak Pegunungan', L.summit[0], L.summit[2], 45),
-      ...L.fields.map((f) => z('Sawah Muara', f[0], f[1], 80)), z('Ladang Barat', L.farms[0][0], L.farms[0][1], 70), z('Ladang Timur', L.farms[1][0], L.farms[1][1], 65),
+      z(NAME, PEAK[0], PEAK[1], 48), ...L.fields.map((f) => z('Sawah Muara', f[0], f[1], 80)), z('Ladang Barat', L.farms[0][0], L.farms[0][1], 70), z('Ladang Timur', L.farms[1][0], L.farms[1][1], 65),
     ];
     this.clock.title = 'Percepat waktu (T)';
     this.clock.setAttribute('aria-label', 'Percepat waktu');

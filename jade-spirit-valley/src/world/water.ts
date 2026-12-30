@@ -4,7 +4,11 @@ import { WATER_LAYER, type Pipeline } from '../core/pipeline';
 import { FOG_GLSL, G, NOISE_GLSL, TERRAIN_LIGHT_GLSL } from '../shaders/globals';
 
 const VERT = /* glsl */ `
-varying vec3 vP; varying float vView; varying float vSlope; attribute float aSlope; uniform float uTime, uSeaMode; uniform sampler2D uHeightTex; uniform float uMapHalf, uMapCell;
+varying vec3 vP; varying float vView; varying float vSlope; attribute float aSlope;
+#ifdef POOL
+attribute float aGround; varying float vGround;
+#endif
+uniform float uTime, uSeaMode; uniform sampler2D uHeightTex; uniform float uMapHalf, uMapCell;
 void main(){
   vec3 p = (modelMatrix * vec4(position, 1.)).xyz; vSlope = aSlope;
   if (uSeaMode > .5) {
@@ -13,11 +17,18 @@ void main(){
     float k = mix(.32, 1., deep) * (1. - smoothstep(300., 1400., d));
     p.y += k * (.26 * sin(p.x * .055 + p.z * .11 - uTime * 1.05) + .17 * sin(p.x * -.12 + p.z * .16 - uTime * 1.5 + 1.) + .09 * sin(p.x * .31 + p.z * .22 - uTime * 2.1));
   }
+  #ifdef POOL
+  vGround = aGround;
+#endif
   vP = p; vec4 v = viewMatrix * vec4(p, 1.); vView = -v.z; gl_Position = projectionMatrix * v;
 }`;
 
 const FRAG = /* glsl */ `
-precision highp float; varying vec3 vP; varying float vView; varying float vSlope;
+precision highp float;
+#ifdef POOL
+varying float vGround;
+#endif
+varying vec3 vP; varying float vView; varying float vSlope;
 uniform sampler2D tScene, uHeightTex, uFlowTex; uniform samplerCube tEnv; uniform vec2 uRes; uniform float uTime, uSeaMode, uEnvI, uNight; uniform vec3 uSunColor; uniform mat4 uProj, uView;
 ${NOISE_GLSL}\n${FOG_GLSL}\n${TERRAIN_LIGHT_GLSL}
 float hgt(vec2 p){ return jNoise(p) * .6 + jNoise(p * 2.13 + 7.7) * .3 + jNoise(p * 4.7 + 3.1) * .12; }
@@ -25,8 +36,16 @@ vec2 grad(vec2 p){ const float e = .09; float h = hgt(p); return vec2(hgt(p + ve
 void main(){
   vec2 suv = gl_FragCoord.xy / uRes; float dist = length(vP - cameraPosition); vec3 V = normalize(cameraPosition - vP);
   vec2 muv = jadeMapUv(vP.xz); bool inMap = max(abs(muv.x - .5), abs(muv.y - .5)) < .498;
-  float ground = inMap ? texture2D(uHeightTex, muv).r : -40.; float depth = max(vP.y - ground, 0.);
+  float ground = inMap ? texture2D(uHeightTex, muv).r : -40.;
+#ifdef POOL
+  ground = vGround;
+#endif
+  float depth = max(vP.y - ground, 0.);
   vec2 flow = uSeaMode > .5 ? vec2(0.) : texture2D(uFlowTex, muv).rg * 2. - 1.; float fs = length(flow);
+#ifdef POOL
+  flow = vec2(.03, .06); fs = 0.;
+#endif
+ 
   float rapid = clamp(vSlope * 1.6, 0., 1.);
   // two-phase flow mapping
   float speed = mix(1.1, 4.2, rapid), T = uTime * .45, p0 = fract(T), p1 = fract(T + .5);
@@ -38,6 +57,9 @@ void main(){
     g = g * mix(.34, 1.1, clamp(fs * .75 + rapid, 0., 1.)) + grad(vP.xz * 1.9 + uTime * vec2(.21, -.17)) * .13;
   }
   float far = 1. / (1. + dist * .012);
+#ifdef POOL
+  g *= .42;
+#endif
   vec3 N = normalize(vec3(-g.x * .32 * mix(.35, 1., far), 1., -g.y * .32 * mix(.35, 1., far)));
 
   // refraction with depth rejection
@@ -47,6 +69,9 @@ void main(){
   float sun = jadeSun(vP); float sky = jadeSky(vP);
   vec3 absorb = uSeaMode > .5 ? vec3(.36, .085, .062) : vec3(.40, .105, .115);
   vec3 body = (uSeaMode > .5 ? vec3(.010, .078, .094) : vec3(.014, .080, .064));
+#ifdef POOL
+  absorb = vec3(.62, .13, .15); body = vec3(.014, .175, .165);
+#endif
   vec3 lightIn = uSunColor * .22 * mix(.35, 1., smoothstep(.05, .4, uSun.y)) * (.25 + .75 * sun) * max(uSun.y, .06) + uFogCool * .55 * sky;
   vec3 trans = exp(-absorb * path * 1.35); vec3 col = sc.rgb * trans + body * lightIn * (1. - trans) * 2.3;
   float low0 = 1. - smoothstep(.03, .3, uSun.y); float caust = pow(1. - abs(jNoise(vP.xz * 1.5 + g * .9 + uTime * .3) - .5) * 2., 6.); col += sc.rgb * caust * sun * trans * .34 * (1. - low0) * smoothstep(2.6, .2, depth) * smoothstep(.02, .3, depth);
@@ -97,18 +122,25 @@ export class Water {
       ...G, uHeightTex: { value: ht }, uFlowTex: { value: hf.flowTex }, tScene: { value: pipe.copy.texture }, tEnv: { value: null },
       uRes: { value: pipe.resolution }, uProj: { value: new THREE.Matrix4() }, uView: { value: new THREE.Matrix4() }, uEnvI: { value: 1 },
     };
-    const mat = (sea: boolean) => new THREE.ShaderMaterial({
+    this.mat = (sea, pool = false) => new THREE.ShaderMaterial({
       uniforms: { ...this.uniforms, uSeaMode: { value: sea ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG,
-      defines: { ...(ssr ? { SSR: 1 } : {}), ENV_FLIP: '-1.' }, side: THREE.DoubleSide,
+      defines: { ...(ssr ? { SSR: 1 } : {}), ...(pool ? { POOL: 1 } : {}), ENV_FLIP: '-1.' }, side: THREE.DoubleSide,
     });
     const add = (g: THREE.BufferGeometry, sea: boolean) => {
-      const m = new THREE.Mesh(g, mat(sea)); m.layers.set(WATER_LAYER); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
+      const m = new THREE.Mesh(g, this.mat(sea)); m.layers.set(WATER_LAYER); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
     };
     add(this.riverSheet(hf), false);
     this.sea = add(this.seaGrid(), true);
     this.sea.position.y = hf.layout.sea;
   }
   private sea: THREE.Mesh;
+  private mat: (sea: boolean, pool?: boolean) => THREE.ShaderMaterial;
+
+  /** Still water away from the heightfield; `aGround` holds the bed height below each vertex. */
+  pool(g: THREE.BufferGeometry) {
+    g.setAttribute('aSlope', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
+    const m = new THREE.Mesh(g, this.mat(false, true)); m.layers.set(WATER_LAYER); m.renderOrder = 1; return m;
+  }
 
   update(camera: THREE.PerspectiveCamera, env: THREE.Texture | null, envI: number) {
     this.uniforms.uProj.value.copy(camera.projectionMatrix);

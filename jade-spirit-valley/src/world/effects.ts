@@ -6,6 +6,19 @@ import type { Landmarks } from './landmarks';
 
 const LIT = 'uniform vec3 uSunColor; uniform float uTime, uNight;';
 
+/** Falling water; positions are world space, uv = metres across and metres fallen */
+export const fallMaterial = () => {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...G }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vP; varying vec2 vU; void main(){ vU = uv; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 vP; varying vec2 vU; ${LIT}\n${NOISE_GLSL}\n${FOG_GLSL}\n${TERRAIN_LIGHT_GLSL}
+      void main(){ float fall = sqrt(vU.y + 1.) * 3.1 - uTime * 2.6; float a = jNoise(vec2(vU.x * 2.6, fall * .55)), b = jNoise(vec2(vU.x * 7.5 + 9., fall * 1.3)), c = jFbm(vec2(vU.x * .8 + 4., fall * .32));
+        float d = a * .42 + b * .30 + c * .5; float al = smoothstep(.34, .78, d + .10 * smoothstep(0., 9., vU.y)); float edge = jNoise(vec2(vU.y * .35, 3.)) * .4;
+        vec3 light = uSunColor * .24 * jadeSun(vP) * (.35 + .65 * d) + uFogCool * .85 * jadeSky(vP) + .012; vec3 col = mix(vec3(.42, .60, .62), vec3(.93, .97, 1.), smoothstep(.45, .85, d)) * light;
+        gl_FragColor = vec4(jadeFog(col, cameraPosition, vP), al * .92); }`,
+  });
+};
+
 /** Waterfalls, spray, lake mist, chimney and volcano smoke, lava, portal surfaces, floating crystal. */
 export class Effects {
   private spin: THREE.Object3D[] = [];
@@ -49,16 +62,7 @@ export class Effects {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    const m = new THREE.ShaderMaterial({
-      uniforms: { ...G }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 vP; varying vec2 vU; void main(){ vU = uv; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 vP; varying vec2 vU; ${LIT}\n${NOISE_GLSL}\n${FOG_GLSL}\n${TERRAIN_LIGHT_GLSL}
-        void main(){ float fall = sqrt(vU.y + 1.) * 3.1 - uTime * 2.6; float a = jNoise(vec2(vU.x * 2.6, fall * .55)), b = jNoise(vec2(vU.x * 7.5 + 9., fall * 1.3)), c = jFbm(vec2(vU.x * .8 + 4., fall * .32));
-          float d = a * .42 + b * .30 + c * .5; float al = smoothstep(.34, .78, d + .10 * smoothstep(0., 9., vU.y)); float edge = jNoise(vec2(vU.y * .35, 3.)) * .4;
-          vec3 light = uSunColor * .24 * jadeSun(vP) * (.35 + .65 * d) + uFogCool * .85 * jadeSky(vP) + .012; vec3 col = mix(vec3(.42, .60, .62), vec3(.93, .97, 1.), smoothstep(.45, .85, d)) * light;
-          gl_FragColor = vec4(jadeFog(col, cameraPosition, vP), al * .92); }`,
-    });
-    this.add(new THREE.Mesh(g, m), 2).frustumCulled = false;
+    this.add(new THREE.Mesh(g, fallMaterial()), 2).frustumCulled = false;
   }
 
   /** Soft camera-facing puffs. kind: 0 drifting mist, 1 spray, 2 chimney smoke, 3 eruption plume */

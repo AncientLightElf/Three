@@ -17,6 +17,7 @@ import { Litter } from './world/litter';
 import { Heightfield } from './world/heightfield';
 import { Landmarks } from './world/landmarks';
 import { LampPool } from './world/lights';
+import { Qingyun, raisePeak } from './world/qingyun';
 import { Forest } from './world/scatter';
 import { DayCycle } from './world/sky';
 import { stones } from './world/stones';
@@ -46,7 +47,7 @@ async function boot() {
     installGlobals(hf);
     const pipe = new Pipeline(renderer, q);
     const [surf, atlas, cliff] = await Promise.all([loadSurfaces(assets.textureBase, assets.image, q.tier === 'low' ? 512 : 1024, q.anisotropy), assets.foliageAtlas(), assets.cliff(), assets.loadMaterials()]), leaf = foliageMaterial(atlas, q.msaa > 0);
-    const colliders = new Colliders(hf), marks = new Landmarks(scene, hf, assets, colliders, leaf);
+    const colliders = new Colliders(hf), marks = new Landmarks(scene, hf, assets, colliders, leaf), plan = await raisePeak(hf, marks);
     const terrain = new Terrain(hf, surf, q.lod, cliff, q.cliffDetail);
     scene.add(terrain.group);
     backdrop(scene, hf, surf);
@@ -58,6 +59,7 @@ async function boot() {
     if (params.has('showcase')) await (await import('./world/showcase')).showcase(scene, hf, assets, surf, leaf, colliders, q.lod);
     const updateStones = await stones(scene, hf, assets, surf, leaf, colliders, marks, q);
     const grass = new Grass(scene, hf, surf, atlas, q), litter = new Litter(scene, hf, q.litter), day = new DayCycle(renderer, scene, hf.layout, q.shadowRadius, q.shadowSize), water = new Water(scene, hf, pipe, q.ssr);
+    const peak = await Qingyun.build(scene, plan, assets, surf, leaf, colliders, marks, water, pipe, q);
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);
     new Ambience(scene, hf, q.tier !== 'low');
     const sound = new Soundscape(hf);
@@ -113,10 +115,11 @@ async function boot() {
       G.uPlayer.value.copy(player.p);
       day.update(dt, _f.copy(player.p).addScaledVector(camera.getWorldDirection(_g).setY(0), q.shadowRadius * 0.45), rate);
       day.dome.position.copy(c);
-      terrain.update(c); forest.update(camera); grass.update(c); litter.update(c); updateStones(c); marks.update(time, c, q.lod); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
+      terrain.update(c); forest.update(camera); grass.update(c); litter.update(c); updateStones(c); marks.update(time, c, q.lod); peak.update(time, camera); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
       water.update(camera, scene.environment, scene.environmentIntensity);
+      scene.environmentIntensity *= 1 + 1.2 * peak.presence; // open sky on every side
       sound.update(dt, player.p, orbit.yaw, day.hours, time, player.motion);
-      pipe.exposure = day.exposure * (1 + 0.55 * caveK(c));
+      pipe.exposure = day.exposure * (1 + 0.55 * caveK(c)) * (1 + 0.12 * peak.presence);
       hud.update(player.p.x, player.p.z, player.yaw, orbit.yaw, day.label, day.hours, rate > 1);
     };
     const caveK = (p: THREE.Vector3) => { const k = G.uCave.value; return 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z), k.w * 0.5, k.w); };

@@ -37,7 +37,8 @@ Parameter URL: `?q=low|medium|high|ultra`, `?t=17.6` (jam mulai), `?char=inosuke
 - **Pegunungan** hasil simulasi erosi di utara dan barat; **gunung api** di pojok barat laut dengan kawah lava dan jalur pendakian.
 - **Satu sistem sungai**: mata air Pohon Dunia → kota elf → Danau Langit → sungai utama dan air terjun → delta bercabang tiga → laut.
 - **Desa Giok** (barat daya), **Kota Aldermoor** (barat, medieval, guild, menara penyihir ±118 m yang bisa dinaiki), **Pelabuhan Teluk Timur**, sawah dan ladang dengan irigasi, **Paviliun Tebing**, **Gua Kristal**.
-- 8 portal, siklus siang–malam 16 menit, angin yang menggerakkan rumput dan pohon, suara alam prosedural.
+- **Puncak Qingyun**, markas Sekte Pedang Qingyun: tebing berbentuk pedang setinggi 235 m di atas lautan awan, dengan taman Kaisar Pedang, kolam teratai, pohon bodhi emas, paviliun, rubah ekor sembilan, serigala bertanduk, dan naga roh. Masuk lewat portal mana pun; paling indah sekitar pukul 17.00 (`?t=17`).
+- 9 portal, siklus siang–malam 16 menit, angin yang menggerakkan rumput dan pohon, suara alam prosedural.
 
 ## Struktur
 
@@ -47,13 +48,13 @@ src/
   core/              assets, input (keyboard/mouse/touch), pipeline render, quality
   shaders/           fog, bayangan terrain, noise yang dipakai semua material
   world/             heightfield, terrain, water, sky, scatter (pohon), grass, litter (kerikil, daun
-                     gugur), stones, elven, ambience, showcase,
+                     gugur), stones, elven, ambience, showcase, qingyun,
                      landmarks (bangunan), cave, effects, lights, backdrop, colliders
   player/            character (animasi), player (fisika), camera
   ui/                minimap, peta, jam, menu portal
 public/assets/
   characters/        elf.glb, inosuke.glb
-  models/architecture/  models/nature/  models/showcase/
+  models/architecture/  models/nature/  models/showcase/  models/qingyun/
   textures/          PBR: *_diff, *_nor, *_arm (AO, roughness, height)
   terrain/           height, shadow, mask, farm, flow, layout.json
 tests/               npm test: preset, terrain, aset

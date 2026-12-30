@@ -24,5 +24,17 @@ Klip idle, walk, run, jump, fall, land di dalam kedua GLB: Mixamo lewat contoh t
 | `tools/check/shots.cjs` | `loading` (latar layar loading: render game, Danau Langit pukul 07:21) |
 | `tools/blender/karst.py` | `karst_pillar_a`, `karst_pillar_b`, `karst_pillar_c`, `karst_wall` (modul 48 m, sambungan kiri–kanan mulus) |
 | `tools/blender/peach.py` | `peach` (pohon persik mekar, 2 material: `bark` dan `blossom`) |
+| `tools/blender/sword.py` | `qingyun_sword` (tebing berbentuk pedang, LOD 0–2, 24k/6,5k/1,5k segitiga) |
+| `tools/blender/flora.py` | `qingyun_bodhi`, `qingyun_willow`, `qingyun_plants`, `qingyun_foliage` (atlas daun dan bunga) |
+| `tools/blender/qingyun.py` | `qingyun_garden` (tanah, jalan batu, kolam, teratai, koi, naga roh), `qingyun_peaks`, `qingyun` (tata letak taman) |
+| `tools/blender/qingyun_props.py` | `qingyun_pavilion`, `qingyun_bridge`, `qingyun_lantern`, `qingyun_stele`, `qingyun_table`, `qingyun_blade` |
+
+## Diambil dari repo lain milik pemilik proyek
+
+| Aset | Sumber | Lisensi | Perubahan |
+|---|---|---|---|
+| `qingyun_emperor` | `hero-azure` dari repo `xianxia` | **asal dan lisensi tidak tercatat di repo sumber; pastikan sebelum rilis publik** | pose duduk, jubah dan rambut baru (`tools/blender/actors.py`) |
+| `qingyun_crane` | bangau dari repo `xianxia` | sama seperti di atas | tidak diubah |
+| `qingyun_fox`, `qingyun_wolf` | rubah dan serigala dari repo `3d` (dibuat skrip) | milik proyek; animasi asal Quaternius CC0 tidak dipakai | pose rebah, sembilan ekor, tanduk, surai, kalung (`tools/blender/actors.py`) |
 
 Semua aset `showcase/` berdiri sendiri: GLB 2.0, tekstur PBR metallic-roughness tertanam, 1 unit = 1 m, Y ke atas, titik nol di tanah, LOD 0–2. `peach` membawa atribut `_WIND` (x bobot ayunan, y fase, z getar kelopak, w oklusi tajuk) untuk animasi angin. Tampil di game dengan `?showcase`.

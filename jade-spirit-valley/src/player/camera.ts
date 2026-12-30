@@ -26,7 +26,7 @@ export class OrbitCamera {
     _o.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(0.32 * Math.min(1, this.dist / 4)).add(this.focus);
     const free = Math.max(0.6, this.c.sight(_o, _d, this.dist + 0.3) - 0.3);
     this.cur = free < this.cur ? free : this.cur + (free - this.cur) * (1 - Math.exp(-dt * 4));
-    const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.hf.water(p.x, p.z), g = this.c.ground(p);
+    const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.water(p), g = this.c.ground(p);
     p.y = Math.max(p.y, g + 0.25, w > -99 ? w + 0.28 : -1e9);
     this.cam.lookAt(_o);
     const fov = 56 + 7 * THREE.MathUtils.smoothstep(speed, 3.4, 6.6) + (this.cam.aspect < 1 ? 14 : 0);
