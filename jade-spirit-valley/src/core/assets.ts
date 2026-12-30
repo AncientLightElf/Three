@@ -5,9 +5,9 @@ import { G, patch } from '../shaders/globals';
 const BASE = `${import.meta.env.BASE_URL}assets`;
 
 /** metres covered by one repeat, wood grain runs along U in the source image */
-const PBR: Record<string, { size: number; turn?: boolean; tint?: number }> = {
+const PBR: Record<string, { size: number; turn?: boolean; tint?: number; from?: string }> = {
   wood: { size: 1.5, turn: true }, woodDark: { size: 1.5, turn: true }, plaster: { size: 3 }, roof: { size: 2.2 }, roofRed: { size: 2.6 },
-  stone: { size: 2.6 }, thatch: { size: 2 }, bark: { size: 1.4 },
+  stone: { size: 2.6 }, thatch: { size: 2 }, bark: { size: 1.4 }, paving: { size: 3.6, from: 'path', tint: 0xb9ac98 },
 };
 
 export class Assets {
@@ -48,7 +48,7 @@ export class Assets {
 
   async loadMaterials() {
     await Promise.all(Object.entries(PBR).map(async ([name, p]) => {
-      const [d, n, a] = await Promise.all(['diff', 'nor', 'arm'].map((k) => this.image(`${this.textureBase}/${name}_${k}.webp`)));
+      const [d, n, a] = await Promise.all(['diff', 'nor', 'arm'].map((k) => this.image(`${this.textureBase}/${p.from ?? name}_${k}.webp`)));
       const tex = (img: HTMLImageElement, srgb = false) => {
         const t = new THREE.Texture(img);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -60,12 +60,13 @@ export class Assets {
         return t;
       };
       const arm = tex(a);
-      this.materials[name] = new THREE.MeshStandardMaterial({ name, map: tex(d, true), normalMap: tex(n), aoMap: arm, roughnessMap: arm, roughness: 1, metalness: 0 });
+      this.materials[name] = new THREE.MeshStandardMaterial({ name, color: p.tint ?? 0xffffff, map: tex(d, true), normalMap: tex(n), aoMap: arm, roughnessMap: arm, roughness: 1, metalness: 0 });
     }));
     const flat = (name: string, o: THREE.MeshStandardMaterialParameters) => (this.materials[name] = new THREE.MeshStandardMaterial({ name, ...o }));
     flat('gold', { color: 0xc9973f, metalness: 0.9, roughness: 0.36 });
     flat('iron', { color: 0x3a3b3e, metalness: 0.75, roughness: 0.55 });
     flat('cloth', { color: 0x7d1c1a, roughness: 0.9 });
+    flat('banner', { color: 0x12402a, roughness: 0.85, side: THREE.DoubleSide });
     flat('canvas', { color: 0xd9cdb0, roughness: 0.95 });
     const lamp = (name: string, color: string, emissive: string, day: string, night: string) => {
       const m = flat(name, { color, emissive, roughness: 0.6 });
@@ -74,7 +75,19 @@ export class Assets {
       });
     };
     lamp('paper', '#b98d55', '#ff9a40', '.10', '2.6');
+    lamp('glow_warm', '#e8b26a', '#ffab4e', '.55', '3.2');
+    this.stainedGlass();
     lamp('glow', '#2a7f86', '#35e6ff', '1.2', '3.4');
+  }
+
+  /** leaded window: a tree of green and amber panes, lit from behind */
+  private stainedGlass() {
+    const cv = new OffscreenCanvas(256, 512), c = cv.getContext('2d')!, r = (i: number) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+    c.fillStyle = '#9fc4bb'; c.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 260; i++) { const x = r(i) * 256, y = r(i + 0.5) * 512, s = 14 + r(i + 0.2) * 22; c.beginPath(); for (let k = 0; k < 5; k++) c.lineTo(x + Math.cos(k * 1.257 + r(i)) * s, y + Math.sin(k * 1.257 + r(i)) * s); c.closePath(); c.fillStyle = ['#8fb8b4', '#b9cfae', '#d8cf9a', '#7fa9b5', '#c6ddd2'][i % 5]; c.fill(); c.strokeStyle = '#2a2418'; c.lineWidth = 1.5; c.stroke(); }
+    for (let i = 0; i < 90; i++) { const s = i % 2 ? 1 : -1, t = r(i + 7), y = 60 + 360 * t, x = 128 + s * (12 + 92 * Math.sin(Math.PI * t) * r(i + 3)); c.save(); c.translate(x, y); c.rotate(s * (0.5 + r(i) * 0.6)); c.beginPath(); c.ellipse(0, 0, 8, 25, 0, 0, 6.3); c.fillStyle = ['#2f7d43', '#5da04a', '#1f6a4e', '#c9a23e'][i % 4]; c.fill(); c.strokeStyle = '#2a2418'; c.lineWidth = 2; c.stroke(); c.restore(); }
+    const t = new THREE.CanvasTexture(cv as unknown as HTMLCanvasElement); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.anisotropy;
+    this.materials.stained = new THREE.MeshStandardMaterial({ name: 'stained', map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.25, side: THREE.DoubleSide });
   }
 
   /** foliage atlas with colour preserved under transparent texels */
@@ -101,9 +114,11 @@ export class Assets {
 export const WIND_GLSL = /* glsl */ `
 uniform vec3 uWind;
 vec3 jadeWind(vec3 w, float k){
-  float g = sin(dot(w.xz, uWind.xy) * .09 - uTime * 1.1) * .5 + .5;
-  float f = sin(uTime * 2.7 + w.x * .9 + w.z * .7) * .35 + sin(uTime * 5.1 + w.x * 2.3 + w.y * 1.7) * .16;
-  return vec3(uWind.x, -.12, uWind.y) * (g * .55 + f * .45) * k * uWind.z * .30;
+  float along = dot(w.xz, uWind.xy), side = dot(w.xz, vec2(-uWind.y, uWind.x));
+  float gust = smoothstep(-.35, 1., sin(along * .060 - uTime * 1.05 + sin(side * .035) * 1.6) * .65 + sin(along * .021 - uTime * .42 + side * .013) * .55);
+  float bob = sin(uTime * 1.7 + along * .35 + side * .21), flut = sin(uTime * 4.3 + w.x * 1.9 + w.y * 2.3) * .5 + sin(uTime * 6.1 + w.z * 2.7 + w.y * 1.3) * .5;
+  vec3 dir = vec3(uWind.x, -.16, uWind.y), cr = vec3(-uWind.y, .25, uWind.x);
+  return (dir * (gust * .80 + bob * (.10 + .16 * gust)) + cr * flut * (.05 + .13 * gust)) * k * uWind.z * .42;
 }`;
 
 export function foliageMaterial(map: THREE.Texture, msaa: boolean) {
@@ -111,16 +126,18 @@ export function foliageMaterial(map: THREE.Texture, msaa: boolean) {
   return patch(m, `foliage${msaa}`, (s) => {
     s.uniforms.uWind = G.uWind;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 color; varying vec3 vLeaf; uniform float uTime;\n${WIND_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 color; varying vec3 vLeaf; varying float vFade; uniform float uTime, uTreeFar;\n${WIND_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLeaf = vec3(color.r, color.b, 0.);
         #ifdef USE_INSTANCING
+          vFade = smoothstep(uTreeFar - 14., uTreeFar, length((instanceMatrix[3].xyz - cameraPosition) * vec3(1., .6, 1.))) * step(length(instanceMatrix[0].xyz), 4.);
           vec3 anchor = (instanceMatrix * vec4(transformed, 1.)).xyz; vLeaf.z = fract(instanceMatrix[3].x * 3.17 + instanceMatrix[3].z * 1.71);
           transformed += transpose(mat3(instanceMatrix)) * jadeWind(anchor, color.g);
         #endif`);
     s.fragmentShader = leafShading(s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLeaf; varying float vFade;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vFade > 0. && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) < vFade) discard;
         diffuseColor.rgb *= mix(vec3(.82, .92, .80), vec3(1.22, 1.10, .92), vLeaf.z) * (.80 + .36 * vLeaf.y);
         float leafOcc = vLeaf.x;`));
   }) as THREE.MeshStandardMaterial;

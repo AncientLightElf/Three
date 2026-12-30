@@ -10,6 +10,7 @@ export class Input {
   enabled = false;
   onMap?: () => void;
   onFast?: () => void;
+  onMute?: () => void;
   private look = { x: 0, y: 0 };
   private jump = false;
   private keys = new Set<string>();
@@ -23,6 +24,7 @@ export class Input {
         if (e.code === 'Space') this.jump = true;
         if (e.code === 'KeyC') this.swapRequested = true;
         if (e.code === 'KeyM') this.onMap?.();
+        if (e.code === 'KeyN') this.onMute?.();
         if (e.code === 'KeyT') this.onFast?.();
       }
       this.keys.add(e.code);

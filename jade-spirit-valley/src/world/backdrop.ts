@@ -23,7 +23,7 @@ export function backdrop(scene: THREE.Scene, hf: Heightfield, surf: SurfaceSet) 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const n = g.getAttribute('normal');
   if (n.getY(per * 4) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); }
-  const m = new THREE.Mesh(g, rockMaterial(surf, { moss: 1, scale: 0.35, tint: '#c3c6b4', side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, rockMaterial(surf, { moss: 1, scale: 0.35, tint: '#6d8b84', side: THREE.DoubleSide }));
   m.frustumCulled = false;
   scene.add(m);
 }

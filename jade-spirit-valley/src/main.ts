@@ -22,6 +22,8 @@ import { stones } from './world/stones';
 import { loadSurfaces } from './world/surfaces';
 import { Terrain } from './world/terrain';
 import { Water } from './world/water';
+import { Ambience } from './world/ambience';
+import { Soundscape } from './core/audio';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
@@ -42,8 +44,8 @@ async function boot() {
     const hf = await Heightfield.load(assets.terrainBase);
     installGlobals(hf);
     const pipe = new Pipeline(renderer, q);
-    const [surf, atlas] = await Promise.all([loadSurfaces(assets.textureBase, assets.image, q.tier === 'low' ? 512 : 1024, q.anisotropy), assets.foliageAtlas(), assets.loadMaterials()]);
-    const colliders = new Colliders(hf), marks = new Landmarks(scene, hf, assets, colliders);
+    const [surf, atlas] = await Promise.all([loadSurfaces(assets.textureBase, assets.image, q.tier === 'low' ? 512 : 1024, q.anisotropy), assets.foliageAtlas(), assets.loadMaterials()]), leaf = foliageMaterial(atlas, q.msaa > 0);
+    const colliders = new Colliders(hf), marks = new Landmarks(scene, hf, assets, colliders, leaf);
     const terrain = new Terrain(hf, surf, q.lod);
     scene.add(terrain.group);
     backdrop(scene, hf, surf);
@@ -51,10 +53,12 @@ async function boot() {
     status.textContent = 'Menumbuhkan hutan…';
     await new Promise((r) => setTimeout(r));
     const cave = new Cave(scene, hf, surf, assets, colliders), forest = new Forest(scene, hf, q, marks.blocked);
-    await forest.build(assets, atlas, colliders, renderer);
-    const updateStones = await stones(scene, hf, assets, surf, foliageMaterial(atlas, q.msaa > 0), colliders, marks, q);
+    await forest.build(assets, atlas, leaf, colliders, renderer);
+    const updateStones = await stones(scene, hf, assets, surf, leaf, colliders, marks, q);
     const grass = new Grass(scene, hf, atlas, q), day = new DayCycle(renderer, scene, hf.layout, q.shadowRadius, q.shadowSize), water = new Water(scene, hf, pipe, q.ssr);
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);
+    new Ambience(scene, hf, q.tier !== 'low');
+    const sound = new Soundscape(hf);
     // lights must reach both passes
     scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enableAll(); });
 
@@ -63,11 +67,12 @@ async function boot() {
     let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
     const show = () => heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root)));
     show();
-    day.hours = Number(params.get('t') ?? 7.4);
+    day.hours = Number(params.get('t') ?? 9.2);
     const fast = () => (rate = rate === 1 ? 40 : 1);
     input.onFast = hud.onFast = fast;
     input.onMap = () => hud.toggleMap();
-    const spawn = hf.layout.spawn, start = () => { player.place(spawn[0], spawn[1], Math.PI * 0.8); orbit.yaw = -0.35; orbit.snap(player.eye); };
+    input.onMute = () => hud.say(sound.toggle() ? 'Suara mati' : 'Suara hidup');
+    const spawn = hf.layout.spawn, start = () => { player.place(spawn[0], spawn[1], hf.layout.spawnYaw + Math.PI); orbit.yaw = hf.layout.spawnYaw; orbit.snap(player.eye); };
     start();
 
     const teleport = (i: number) => hud.flash(() => {
@@ -106,8 +111,9 @@ async function boot() {
       G.uPlayer.value.copy(player.p);
       day.update(dt, _f.copy(player.p).addScaledVector(camera.getWorldDirection(_g).setY(0), q.shadowRadius * 0.45), rate);
       day.dome.position.copy(c);
-      terrain.update(c); forest.update(c); grass.update(c); updateStones(c); marks.update(time); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
+      terrain.update(c); forest.update(camera); grass.update(c); updateStones(c); marks.update(time, c, q.lod); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
       water.update(camera, scene.environment, scene.environmentIntensity);
+      sound.update(dt, player.p, orbit.yaw, day.hours, time, player.motion);
       pipe.exposure = day.exposure * (1 + 0.55 * caveK(c));
       hud.update(player.p.x, player.p.z, player.yaw, orbit.yaw, day.label, day.hours, rate > 1);
     };
@@ -144,7 +150,7 @@ async function boot() {
     intro.classList.remove('loading');
     status.textContent = isTouch ? 'Geser sisi kiri untuk berjalan, sisi kanan untuk melihat.' : 'Klik untuk mengunci mouse. Esc untuk melepas.';
     enter.hidden = false; enter.focus();
-    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); };
+    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);

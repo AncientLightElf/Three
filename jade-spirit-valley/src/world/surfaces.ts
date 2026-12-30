@@ -44,8 +44,9 @@ export async function loadSurfaces(base: string, load: (url: string) => Promise<
     struct Surf { vec3 col; float h; vec3 n; float rough; float ao; };
     void surfTap(int l, vec2 uv, float far, out vec4 c, out vec4 n){
       vec3 a = vec3(uv, float(l)), b = vec3(uv.yx * .237 + .31, float(l));
-      c = mix(texture(uSurfCol, a), texture(uSurfCol, b), mix(.28, .72, far));
-      n = mix(texture(uSurfNra, a), texture(uSurfNra, b), mix(.2, .72, far));
+      float soft = far * (l == L_ROCK ? 2.6 : 1.1); // calmer texture in the distance
+      c = mix(texture(uSurfCol, a, soft), texture(uSurfCol, b, soft), mix(.28, .72, far));
+      n = mix(texture(uSurfNra, a, soft), texture(uSurfNra, b, soft), mix(.2, .72, far));
     }
     Surf surfTop(int l, vec3 p, vec3 N, float dist){
       vec4 c, n; surfTap(l, p.xz * surfScale[l], smoothstep(12., 70., dist), c, n);

@@ -11,7 +11,7 @@ export class Effects {
   private spin: THREE.Object3D[] = [];
 
   constructor(private scene: THREE.Scene, private hf: Heightfield, private pipe: Pipeline, marks: Landmarks, rich: boolean) {
-    this.falls();
+    this.falls(rich);
     this.billows(marks, rich);
     this.lava();
     this.portals();
@@ -20,7 +20,7 @@ export class Effects {
 
   private add(o: THREE.Mesh, order: number) { o.layers.set(WATER_LAYER); o.renderOrder = order; this.scene.add(o); return o; }
 
-  private falls() {
+  private falls(rich: boolean) {
     const { hf } = this, { channels, fallsZ } = hf.layout, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (const f of fallsZ)
       for (const c of channels) {
@@ -37,6 +37,16 @@ export class Effects {
           for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = base + j * (nx + 1) + i; idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); }
         }
       }
+    // brooks stepping down from terrace to terrace
+    for (const c of hf.layout.cascades) {
+      let run = 0; const base = pos.length / 3, nx = rich ? 8 : 4, n = c.x.length;
+      for (let i = 0; i < n; i++) {
+        const p = Math.max(0, i - 1), q = Math.min(n - 1, i + 1), dx = c.x[q] - c.x[p], dz = c.z[q] - c.z[p], l = Math.hypot(dx, dz) || 1, w = c.w * (0.8 + 0.25 * Math.sin(i * 0.7));
+        if (i) run += Math.hypot(c.x[i] - c.x[i - 1], c.z[i] - c.z[i - 1], c.y[i] - c.y[i - 1]);
+        for (let k = 0; k <= nx; k++) { const u = k / nx - 0.5; pos.push(c.x[i] - (dz / l) * u * w * 2.2, c.y[i] + 0.12 - 0.5 * u * u, c.z[i] + (dx / l) * u * w * 2.2); uv.push(u * w * 2.2, run * 0.8); }
+      }
+      for (let i = 0; i < n - 1; i++) for (let k = 0; k < nx; k++) { const a = base + i * (nx + 1) + k; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
@@ -63,8 +73,11 @@ export class Effects {
     }
     for (const [cx, cz, rx, rz, y] of L.lakes) for (let i = 0; i < (rich ? 26 : 10) * (rx / 158); i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 0.95; put(cx + Math.cos(a) * rx * r, y + 1.5 + Math.random() * 4, cz + Math.sin(a) * rz * r, 24 + Math.random() * 26, 0); }
     for (const c of L.channels) for (let i = 3; i < c.z.length; i += rich ? 9 : 20) put(c.x[i], hf.level(c.z[i]) + 2, c.z[i], 13 + Math.random() * 10, 0);
-    // cloud belts around the limestone towers and along the escarpment
-    for (const [x, y, z, r, h] of L.karst) for (let i = 0; i < (rich ? 4 : 2); i++) { const a = Math.random() * 6.28; put(x + Math.cos(a) * r * 1.5, Math.max(y, 0) + h * (0.12 + 0.3 * Math.random()), z + Math.sin(a) * r * 1.5, r * (1.3 + Math.random()), 0); }
+    // fog pooled in mountain valleys, cloud drifting past the World Tree and along the escarpment
+    for (const [x, y, z] of L.mist.slice(0, rich ? 150 : 60)) put(x, y + 10 + Math.random() * 18, z, 34 + Math.random() * 30, 0);
+    for (let i = 0; i < (rich ? 26 : 10); i++) { const a = Math.random() * 6.28, r = 48 + Math.random() * 60; put(L.elven[0] + Math.cos(a) * r, L.elven[2] + 34 + Math.random() * 40, L.elven[3] + Math.sin(a) * r, 26 + Math.random() * 22, 0); }
+    for (const c of L.cascades) for (let i = 4; i < c.x.length; i += 5) if (c.y[i - 4] - c.y[i] > 1.2) put(c.x[i], c.y[i] + 0.6, c.z[i], 1.5 + c.w * 0.6, 1);
+    for (let i = 0; i < (rich ? 9 : 4); i++) put(L.cove[0] + (Math.random() - 0.5) * 90, L.cove[1] + 2 + Math.random() * 3, L.cove[2] - 20 - Math.random() * 50, 14 + Math.random() * 14, 0);
     for (let x = -700; x < 480; x += rich ? 34 : 80) put(x, hf.height(x, 250) + 10 + Math.random() * 16, 232 + Math.random() * 40, 34 + Math.random() * 26, 0);
     for (const s of marks.smoke) for (let i = 0; i < 5; i++) put(s.x, s.y, s.z, 1, 2, i / 5 + Math.random() * 0.05);
     const [vx, vz, , vy] = L.volcano;
@@ -76,11 +89,11 @@ export class Effects {
       uniforms: { ...G, tScene: { value: this.pipe.copy.texture }, uRes: { value: this.pipe.resolution } }, transparent: true, depthWrite: false,
       vertexShader: `attribute vec4 aP; attribute vec2 aK; varying vec3 vP; varying vec2 vU; varying vec4 vK; varying float vV, vB; uniform float uTime; uniform vec3 uWind;
         void main(){ vec3 p = aP.xyz; float s = aP.w, a = 1., t;
-          if (aK.x < .5) { p.xz += vec2(sin(uTime * .05 + aK.y * 40.), cos(uTime * .043 + aK.y * 70.)) * 9.; a = .16; }
+          if (aK.x < .5) { p.xz += vec2(sin(uTime * .05 + aK.y * 40.), cos(uTime * .043 + aK.y * 70.)) * 9.; a = .12 * (1. - .55 * smoothstep(160., 700., distance(p, cameraPosition))); }
           else if (aK.x < 1.5) { t = fract(uTime * .16 + aK.y * 7.); p.y += t * s * .8; s *= .7 + t * .7; a = .20 * sin(t * 3.14159); }
           else if (aK.x < 2.5) { t = fract(uTime * .055 + aK.y); p += vec3(uWind.x * 5., 9., uWind.y * 5.) * t; p.xz += sin(vec2(t * 9. + aK.y * 30., t * 7.)) * .4 * t; s = .5 + 2.6 * t; a = .34 * smoothstep(0., .08, t) * (1. - t); }
           else { t = fract(uTime * .012 + aK.y); p += vec3(uWind.x * 330. * t * t, 300. * sqrt(t) , uWind.y * 330. * t * t); p.xz += (fract(aP.xz * 7.3) - .5) * 100. * t; s = 26. + 120. * t; a = .62 * smoothstep(0., .06, t) * pow(1. - t, .8); }
-          vK = vec4(aK, a, t); vU = position.xy; vec4 v = viewMatrix * vec4(p, 1.); float r = aK.y * 6.28 + uTime * .03; v.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * position.xy * s; vP = (inverse(viewMatrix) * v).xyz; vB = aK.x < 1.5 ? vP.y - aP.y : 99.; vV = -v.z; gl_Position = projectionMatrix * v; }`,
+          vK = vec4(aK, a, t); vU = position.xy; vec4 v = viewMatrix * vec4(p, 1.); float r = aK.y * 6.28 + uTime * .03; v.xy += aK.x < .5 ? position.xy * s * vec2(1.9, .52) : mat2(cos(r), sin(r), -sin(r), cos(r)) * position.xy * s; vP = (inverse(viewMatrix) * v).xyz; vB = aK.x < 1.5 ? vP.y - aP.y : 99.; vV = -v.z; gl_Position = projectionMatrix * v; }`,
       fragmentShader: `varying vec3 vP; varying vec2 vU; varying vec4 vK; varying float vV, vB; uniform sampler2D tScene; uniform vec2 uRes; ${LIT}\n${NOISE_GLSL}\n${FOG_GLSL}\n${TERRAIN_LIGHT_GLSL}
         void main(){ float d = length(vU); if (d > 1.) discard; float n = jFbm(vU * 1.7 + vK.y * 50. + uTime * .05); float soft = vK.x > 2.5 ? 30. : vK.x < .5 ? 7. : 2.;
           float a = smoothstep(1., .1, d + (n - .5) * .9) * vK.z * clamp((texture2D(tScene, gl_FragCoord.xy / uRes).a - vV) / soft, 0., 1.) * smoothstep(.5, soft, vV) * smoothstep(-.5, vK.x < .5 ? 7. : 1.5, vB);

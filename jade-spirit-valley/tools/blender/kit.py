@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 OUT = os.path.abspath(sys.argv[-1])
 V = Vector
 random.seed(4)
-MATS = ["wood", "woodDark", "plaster", "roof", "stone", "paper", "gold", "cloth", "thatch", "roofRed", "canvas", "glow", "iron"]
+MATS = ["wood", "woodDark", "plaster", "roof", "stone", "paper", "gold", "cloth", "thatch", "roofRed", "canvas", "glow", "iron", "glow_warm", "banner", "paving", "bark", "stained"]
 
 
 class Kit:

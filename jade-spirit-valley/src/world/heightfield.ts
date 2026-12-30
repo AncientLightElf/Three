@@ -25,8 +25,16 @@ export interface Layout {
   town: [number, number, number, number, number];
   /** cx, cz, radius, ground y */
   medieval: [number, number, number, number];
-  /** limestone towers: x, base y, z, radius, height */
-  karst: [number, number, number, number, number][];
+  /** mountain valley floors that collect fog */
+  mist: [number, number, number][];
+  /** city x, floor y, terrace y, World Tree z */
+  elven: [number, number, number, number, number];
+  /** Sansui cove: centre x, surface y, z */
+  cove: [number, number, number];
+  /** tea house x, y, z */
+  tea: [number, number, number];
+  /** stepped brooks: water line per sample and half width */
+  cascades: (Line & { y: number[]; w: number })[];
   /** hiking summit */
   summit: [number, number, number];
   /** name, x, y, z */
@@ -40,6 +48,8 @@ export interface Layout {
   /** x, z, heading, water level */
   bridges: [number, number, number, number][];
   spawn: [number, number];
+  /** initial camera bearing */
+  spawnYaw: number;
 }
 
 const bin = async (u: string) => {

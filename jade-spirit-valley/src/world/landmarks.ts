@@ -1,22 +1,25 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import type { Assets } from '../core/assets';
 import type { Colliders } from './colliders';
+import { elvenCity } from './elven';
 import type { Heightfield } from './heightfield';
 
 export interface Lamp { p: THREE.Vector3; color: number; power: number; always?: boolean }
-const SOFT = new Set(['paper', 'cloth', 'canvas', 'gold', 'iron', 'glow', 'roof', 'roofRed', 'thatch']);
+const SOFT = new Set(['paper', 'cloth', 'canvas', 'gold', 'iron', 'glow', 'glow_warm', 'banner', 'stained', 'roof', 'roofRed', 'thatch']);
 const DIR = 'models/architecture';
 
 /** Collects building instances and merges them into one mesh per material. */
-class Site {
+export class Site {
   private geo = new Map<string, THREE.BufferGeometry[]>();
   private solid: THREE.BufferGeometry[] = [];
   constructor(private a: Assets) {}
 
-  async put(name: string, x: number, y: number, z: number, yaw = 0, scale = 1, solid = true) {
+  async put(name: string, x: number, y: number, z: number, yaw = 0, scale = 1, solid = true, swap: Record<string, string> = {}) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(_up, yaw), new THREE.Vector3().setScalar(scale));
-    for (const [mat, g] of await this.a.parts(`${DIR}/${name}`)) {
+    for (const [src, g] of await this.a.parts(`${DIR}/${name}`)) {
+      const mat = swap[src] ?? src;
       g.applyMatrix4(m);
       (this.geo.get(mat) ?? this.geo.set(mat, []).get(mat)!).push(g);
       if (solid && (!SOFT.has(mat) || (name === 'ship' && mat === 'cloth'))) this.solid.push(g);
@@ -24,28 +27,63 @@ class Site {
   }
   raw(mat: string, g: THREE.BufferGeometry, solid = true) { (this.geo.get(mat) ?? this.geo.set(mat, []).get(mat)!).push(g); if (solid) this.solid.push(g); }
 
-  build(scene: THREE.Object3D, colliders?: Colliders) {
+  /** `parts` receives chunk meshes that switch to a simplified index in the distance */
+  build(scene: THREE.Object3D, colliders?: Colliders, parts?: Part[]) {
     for (const [mat, list] of this.geo) {
-      const mesh = new THREE.Mesh(mergeGeometries(list.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; })), this.a.materials[mat]);
-      mesh.castShadow = mat !== 'glow'; mesh.receiveShadow = true;
-      scene.add(mesh);
+      const cells = new Map<string, THREE.BufferGeometry[]>();
+      for (const g of list) {
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        g.computeBoundingBox();
+        const c = g.boundingBox!.getCenter(new THREE.Vector3()), id = parts ? `${Math.floor(c.x / CHUNK)},${Math.floor(c.z / CHUNK)}` : '';
+        (cells.get(id) ?? cells.set(id, []).get(id)!).push(g);
+      }
+      for (const geos of cells.values()) {
+        const g = mergeGeometries(geos), mesh = new THREE.Mesh(g, this.a.materials[mat]);
+        mesh.castShadow = !mat.startsWith('glow') && mat !== 'stained'; mesh.receiveShadow = true;
+        scene.add(mesh);
+        g.computeBoundingSphere();
+        parts?.push({ mesh, near: g, far: coarse(g), c: g.boundingSphere!.center, r: g.boundingSphere!.radius, fine: FINE.has(mat) });
+      }
     }
     if (colliders && this.solid.length) colliders.addGeometry(this.solid);
   }
 }
 
+const CHUNK = 64;
+/** trim that is sub-pixel from afar */
+const FINE = new Set(['gold', 'iron', 'cloth']);
+interface Part { mesh: THREE.Mesh; near: THREE.BufferGeometry; far?: THREE.BufferGeometry; c: THREE.Vector3; r: number; fine: boolean }
+
+/** same vertices, about a sixth of the triangles */
+function coarse(g: THREE.BufferGeometry) {
+  const index = g.index?.array, pos = g.getAttribute('position').array as Float32Array;
+  if (!index || index.length < 1800) return;
+  const src = new Uint32Array(index), target = Math.floor(index.length / 18) * 3;
+  let [out] = MeshoptSimplifier.simplify(src, pos, 3, target, 0.012);
+  if (out.length > index.length * 0.45) [out] = MeshoptSimplifier.simplifySloppy(src, pos, 3, null, target, 0.02);
+  if (!out.length || out.length > index.length * 0.8) return;
+  const f = new THREE.BufferGeometry();
+  for (const k of Object.keys(g.attributes)) f.setAttribute(k, g.getAttribute(k));
+  f.setIndex(new THREE.BufferAttribute(out, 1)); f.boundingSphere = g.boundingSphere;
+  return f;
+}
+
 export class Landmarks {
   readonly lamps: Lamp[] = [];
+  private parts: Part[] = [];
+  /** leaf clumps of the World Tree, thinned out from afar */
+  crown?: { m: THREE.InstancedMesh; full: number };
   /** x, z, radius where vegetation must not grow */
   readonly clear: [number, number, number][] = [];
   /** chimney tops */
   readonly smoke: THREE.Vector3[] = [];
   readonly boats: { o: THREE.Object3D; path?: { cx: number; cz: number; rx: number; rz: number; w: number }; base: THREE.Vector3; yaw: number; ph: number }[] = [];
 
-  constructor(private scene: THREE.Scene, private hf: Heightfield, private a: Assets, private c: Colliders) {}
+  constructor(private scene: THREE.Scene, private hf: Heightfield, private a: Assets, private c: Colliders, private leaf: THREE.Material) {}
 
   async build() {
-    await Promise.all([this.pavilion(), this.village(), this.medieval(), this.harbour(), this.country(), this.portals()]);
+    await MeshoptSimplifier.ready;
+    await Promise.all([this.pavilion(), this.village(), this.medieval(), this.harbour(), this.country(), this.portals(), this.cove(), elvenCity(this.scene, this.hf, this.a, this, this.leaf, () => new Site(this.a), (s) => s.build(this.scene, this.c, this.parts))]);
   }
 
   private lamp(x: number, y: number, z: number, power = 18, color = 0xffa04a) { this.lamps.push({ p: new THREE.Vector3(x, y, z), color, power }); }
@@ -57,7 +95,16 @@ export class Landmarks {
     this.lamp(x, y + 3.8, z, 40); this.clear.push([x, z, 10.5]);
     const [sx, sy, sz] = this.hf.layout.summit;
     await s.put('lanternpost', sx - 3, sy, sz - 2, 0.8); this.lamp(sx - 3, sy + 2.7, sz - 2); this.clear.push([sx, sz, 12]);
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
+  }
+
+  /** tea house, steps and lantern beside the cove */
+  private async cove() {
+    const s = new Site(this.a), { hf } = this, [x, y, z] = hf.layout.tea;
+    await s.put('pavilion', x, y - 0.03, z, -Math.PI / 2 + 0.25, 0.62); this.lamp(x, y + 2.4, z, 30); this.clear.push([x, z, 7]);
+    const [sx, sz] = hf.layout.spawn; for (const d of [0, 7, 14]) this.clear.push([sx - 1 - d * 0.1, sz + 6 - d, 6.5]);
+    await s.put('lanternpost', x - 7, hf.height(x - 7, z + 5), z + 5, 1.2); this.lamp(x - 7, hf.height(x - 7, z + 5) + 2.7, z + 5);
+    s.build(this.scene, this.c, this.parts);
   }
 
   private async village() {
@@ -83,7 +130,7 @@ export class Landmarks {
     for (const [a, d] of [[gate, 38], [gate, 22], [gate + 1.6, 13], [gate - 1.6, 13], [gate + 3.1, 14]]) { const [x, z] = polar(a, d), ox = d > 20 ? 3.4 : 0; jobs.push(s.put('lanternpost', x, y(x, z + ox), z + ox, face(x, z, cx, cz))); this.lamp(x, y(x, z) + 2.7, z + ox); }
     this.clear.push([cx, cz, 16]);
     await Promise.all(jobs);
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
   }
 
   private async medieval() {
@@ -116,7 +163,7 @@ export class Landmarks {
     for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39, x = cx + Math.cos(a) * 22, z = cz + Math.sin(a) * 22; jobs.push(s.put('lanternpost', x, y(x, z), z, face(x, z))); this.lamp(x, y(x, z) + 2.7, z); }
     this.clear.push([cx, cz, 24]);
     await Promise.all(jobs);
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
   }
   readonly towerTop = new THREE.Vector3();
 
@@ -135,7 +182,7 @@ export class Landmarks {
     for (const dx of [-70, -42, -20, 20, 38, 70]) { jobs.push(s.put('lanternpost', cx + dx, y(cx + dx, quay - 5), quay - 5, 0)); this.lamp(cx + dx, top + 2.7, quay - 4.4); }
     this.clear.push([cx, cz, 70]);
     await Promise.all(jobs);
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
     // moored and sailing vessels
     await Promise.all([
       this.boat('ship', cx + 56.5, 1.6, quay + 24, 0), this.boat('fishing_boat', cx - 57, 0.35, quay + 12, 0.05), this.boat('fishing_boat', cx - 57, 0.35, quay + 26, Math.PI), this.boat('fishing_boat', cx - 47, 0.35, quay + 34, 0.1),
@@ -159,7 +206,7 @@ export class Landmarks {
 
   private async country() {
     const s = new Site(this.a), { hf } = this, L = hf.layout, jobs: Promise<void>[] = [];
-    for (const [x, z, h, lv] of L.bridges.filter((b, i, l) => l.findIndex((o) => Math.hypot(o[0] - b[0], o[1] - b[1]) < 20) === i)) {
+    for (const [x, z, h, lv] of L.bridges.filter((b, i, l) => l.findIndex((o) => Math.hypot(o[0] - b[0], o[1] - b[1]) < 20) === i && !(b[1] < -80 && b[0] < 120))) {
       const e = 12.6, y = Math.max(lv + 1, (hf.height(x + Math.sin(h) * e, z + Math.cos(h) * e) + hf.height(x - Math.sin(h) * e, z - Math.cos(h) * e)) / 2);
       jobs.push(s.put('bridge', x, y, z, h)); this.clear.push([x, z, 14]);
     }
@@ -179,18 +226,24 @@ export class Landmarks {
     const lxp = mx - Math.sin(ma) * 4.6 - Math.cos(ma) * 2, lzp = mz + Math.cos(ma) * 4.6 - Math.sin(ma) * 2;
     jobs.push(s.put('lanternpost', lxp, hf.height(lxp, lzp), lzp, 1)); this.lamp(lxp, my + 2.7, lzp); this.clear.push([mx, mz, 9]);
     await Promise.all(jobs);
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
   }
 
   private async portals() {
     const s = new Site(this.a);
     await Promise.all(this.hf.layout.portals.map(async ([, x, y, z]) => { this.clear.push([x, z, 9]); this.lamps.push({ p: new THREE.Vector3(x, y + 3.2, z + 1.2), color: 0x4fdcff, power: 40, always: true }); await s.put('portal', x, y - 0.1, z); }));
-    s.build(this.scene, this.c);
+    s.build(this.scene, this.c, this.parts);
   }
 
   blocked = (x: number, z: number) => this.clear.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r);
 
-  update(time: number) {
+  update(time: number, cam: THREE.Vector3, lod: number) {
+    if (this.crown) this.crown.m.count = this.crown.full * (Math.hypot(cam.x, cam.z + 338) > 330 ? 0.5 : 1);
+    for (const p of this.parts) {
+      const d = Math.max(0, p.c.distanceTo(cam) - p.r);
+      p.mesh.visible = !p.fine || d < 190 * lod;
+      if (p.far) p.mesh.geometry = d > 62 * lod ? p.far : p.near;
+    }
     for (const b of this.boats) {
       const { o, path } = b;
       if (path) {

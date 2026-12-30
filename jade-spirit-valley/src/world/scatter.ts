@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { foliageMaterial, type Assets } from '../core/assets';
+import { WIND_GLSL, type Assets } from '../core/assets';
 import type { Quality } from '../core/quality';
-import { patch } from '../shaders/globals';
+import { G, patch } from '../shaders/globals';
 import type { Colliders } from './colliders';
+import { CITY_TREES } from './elven';
 import type { Heightfield } from './heightfield';
 
 export const SPECIES = ['pine_a', 'pine_b', 'conifer', 'broad', 'maple', 'palm', 'bamboo'] as const;
@@ -31,16 +32,17 @@ export class Forest {
   private last = new THREE.Vector3(1e9, 0, 0);
   private r0: number;
   private r1: number;
-  private far = { value: 0 };
+  private look = new THREE.Vector3();
+  private frustum = new THREE.Frustum();
   count = 0;
 
   constructor(private scene: THREE.Scene, private hf: Heightfield, private q: Quality, private blocked: (x: number, z: number) => boolean) {
-    this.r0 = 48 * q.lod; this.r1 = 185 * q.lod;
-    this.far.value = this.r1;
+    this.r0 = 24 * q.lod; this.r1 = 118 * q.lod;
+    G.uTreeFar.value = this.r1;
   }
 
-  async build(assets: Assets, atlas: THREE.Texture, colliders: Colliders, renderer: THREE.WebGLRenderer) {
-    const leaf = foliageMaterial(atlas, this.q.msaa > 0), mats: Record<string, THREE.Material> = { bark: assets.materials.bark, leaf };
+  async build(assets: Assets, atlas: THREE.Texture, leaf: THREE.Material, colliders: Colliders, renderer: THREE.WebGLRenderer) {
+    const mats: Record<string, THREE.Material> = { bark: assets.materials.bark, leaf };
     const full: Map<string, THREE.BufferGeometry>[] = [];
     for (const s of SPECIES) {
       const [a, b] = await Promise.all([0, 1].map((l) => assets.parts(`models/nature/${s}_lod${l}`)));
@@ -51,15 +53,15 @@ export class Forest {
         this.scene.add(m);
         return m;
       });
-      this.near.push(make(a, 260, true)); this.mid.push(make(b, 900, true)); this.low.push(make(b, 2600, false));
+      this.near.push(make(a, 90, true)); this.mid.push(make(b, 420, true)); this.low.push(make(b, 900, false));
     }
     this.plant(colliders);
     this.impostors(renderer, full, atlas, assets.materials.bark.map!);
   }
 
   private plant(colliders: Colliders) {
-    const { hf } = this, step = 5.4 / Math.sqrt(this.q.scatterDensity), n = Math.floor(hf.half * 2 / step), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3();
-    const { village: v, pavilion: pv, karst } = hf.layout;
+    const { hf } = this, step = 5.4 / Math.sqrt(this.q.scatterDensity), n = Math.floor(hf.half * 2 / step), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), s3 = new THREE.Vector3(), p = new THREE.Vector3();
+    const { village: v, pavilion: pv, elven: el, cove: cv } = hf.layout;
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const x = -hf.half + (i + hash(i, j, 1)) * step, z = -hf.half + (j + hash(i, j, 2)) * step, y = hf.height(x, z);
@@ -69,9 +71,11 @@ export class Forest {
         const wet = hf.maskAt(x, z, 1), slope = hf.slope(x, z), n1 = vnoise(x * 0.011, z * 0.011), n2 = vnoise(x * 0.03 + 50, z * 0.03);
         const shore = y < 7.5, dv = Math.hypot(x - v[0], z - v[1]);
         let k: Kind | undefined;
-        const crag = karst.some((t) => (x - t[0]) ** 2 + (z - t[2]) ** 2 < t[3] * t[3] && y > t[1] + t[4] * 0.3);
-        if (wet > 0.15 || slope > (crag ? 2.6 : 1.5)) continue;
-        if (crag) { if (dice < 0.8) k = n2 > 0.35 ? (dice * 7 % 1 > 0.5 ? 'pine_a' : 'pine_b') : 'conifer'; }
+        const crag = forest > 0.3 && slope > 0.62 && y > 40, dc = Math.hypot(x - cv[0], z - cv[2]), city = Math.abs(x - 12) < 150 && Math.abs(z + 78) < 80;
+        if (wet > 0.15 || slope > (crag ? 1.75 : 1.5)) continue;
+        if (city) { if (dice < 0.05) k = dice < 0.012 ? 'maple' : 'broad'; }
+        else if (dc < 105) { if (dice < 0.20 && slope < 1.1) k = dice < 0.018 ? 'maple' : dice * 97 % 1 > 0.5 ? 'pine_a' : 'pine_b'; }
+        else if (crag) { if (dice < 0.86) k = n2 > 0.35 ? (dice * 7 % 1 > 0.5 ? 'pine_a' : 'pine_b') : 'conifer'; }
         else if (shore) { if (dice < 0.07 + 0.16 * Math.max(0, n2 - 0.55) && y > 2.1) k = 'palm'; }
         else if (dice < forest * 0.86) {
           if (dv > v[2] && dv < v[2] + 40 && n2 > 0.52) k = 'bamboo';
@@ -82,9 +86,13 @@ export class Forest {
         } else if (dice > 0.985 && slope < 0.6) k = y > 60 ? (n2 > 0.5 ? 'pine_a' : 'pine_b') : 'broad';
         if (k && Math.hypot(x - pv[0], z - pv[2]) < 11) k = undefined;
         if (!k || this.blocked(x, z)) continue;
-        const sc = (crag ? 0.72 : 1) * (0.78 + 0.5 * hash(i, j, 5)) * (y > 230 ? 0.72 : 1);
+        const sc = (dc < 105 ? 0.62 : crag ? 0.78 : 1) * (0.78 + 0.5 * hash(i, j, 5)) * (y > 230 ? 0.72 : 1);
         this.add(k, p.set(x, y - 0.1, z), q.setFromAxisAngle(up, hash(i, j, 4) * 6.283), s.setScalar(sc), colliders);
       }
+    // cypress avenues and gallery trees of the elven city
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const z = -154 - i * 9, x = el[0] + s * 13.5; this.add('conifer', p.set(x, hf.height(x, z) - 0.2, z), q.setFromAxisAngle(up, i), s3.set(0.36, 0.62, 0.36), colliders); }
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) * 0.5236, x = Math.cos(a) * 24, z = -92 + Math.sin(a) * 24; if (Math.abs(x) > 8) this.add('conifer', p.set(x, hf.height(x, z) - 0.2, z), q.setFromAxisAngle(up, i), s3.set(0.3, 0.44, 0.3), colliders); }
+    for (const [x, z, sc] of CITY_TREES) this.add('broad', p.set(x, hf.height(x, z) - 0.6, z), q.setFromAxisAngle(up, x), s.setScalar(sc), colliders);
     // composed pines around the pavilion terrace
     for (const [dx, dz, r, sc] of [[-10.5, 7, 0.4, 1.0], [11, -9, 2.6, 1.15], [-9, -10.5, 5.2, 0.9], [13, 6.5, 1.4, 0.85]]) {
       const x = pv[0] + dx, z = pv[2] + dz;
@@ -101,23 +109,32 @@ export class Forest {
 
   private key = (x: number, z: number) => (Math.floor((z + 2048) / CELL) << 8) + Math.floor((x + 2048) / CELL);
 
-  update(cam: THREE.Vector3) {
-    if (this.last.distanceToSquared(cam) < 16) return;
-    this.last.copy(cam);
-    const n = SPECIES.map(() => [0, 0, 0]), { r0, r1 } = this, c = Math.ceil(r1 / CELL), rs = Math.max(this.q.shadowRadius, r0);
+  /** Refill instance buffers from the 32 m chunks that can be seen or can cast a shadow into view. */
+  update(camera: THREE.Camera) {
+    const cam = camera.position, dir = camera.getWorldDirection(_d);
+    if (this.last.distanceToSquared(cam) < 9 && this.look.dot(dir) > 0.997) return;
+    this.last.copy(cam); this.look.copy(dir);
+    this.frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, _i.copy(camera.matrixWorld).invert()));
+    const n = SPECIES.map(() => [0, 0, 0]), { r0, r1 } = this, c = Math.ceil(r1 / CELL), rs = this.q.shadowRadius * 0.6, sets = [this.near, this.mid, this.low];
     for (let b = -c; b <= c; b++)
-      for (let a = -c; a <= c; a++)
-        for (const it of this.cells.get(this.key(cam.x + a * CELL, cam.z + b * CELL)) ?? []) {
+      for (let a = -c; a <= c; a++) {
+        const list = this.cells.get(this.key(cam.x + a * CELL, cam.z + b * CELL));
+        if (!list) continue;
+        const f = list[0], cx = (Math.floor((f.x + 2048) / CELL) + 0.5) * CELL - 2048, cz = (Math.floor((f.z + 2048) / CELL) + 0.5) * CELL - 2048, near = Math.hypot(cx - cam.x, cz - cam.z);
+        if (near - CELL > r1) continue;
+        // slack covers the rotation allowed before the next refill
+        if (near > 40 && !this.frustum.intersectsSphere(_s.set(_p.set(cx, f.y + 6, cz), 36 + near * 0.09))) continue;
+        for (const it of list) {
           const d = Math.hypot(it.x - cam.x, it.z - cam.z, (it.y - cam.y) * 0.6);
-          if (d > r1) continue;
+          if (d > r1 + 3) continue;
           let l = d < r0 ? 0 : d < rs ? 1 : 2;
-          const sets = [this.near, this.mid, this.low];
           while (l < 2 && n[it.k][l] >= sets[l][it.k][0].instanceMatrix.count) l++;
           const set = sets[l][it.k];
           if (n[it.k][l] >= set[0].instanceMatrix.count) continue;
           const i = n[it.k][l]++;
           for (const m of set) m.setMatrixAt(i, it.m);
         }
+      }
     [this.near, this.mid, this.low].forEach((sets, l) => sets.forEach((set, k) => set.forEach((m) => {
       m.count = n[k][l];
       m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true;
@@ -150,19 +167,19 @@ export class Forest {
 
     const mat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.4, alphaToCoverage: this.q.msaa > 0, roughness: 0.9 });
     patch(mat, 'impostor', (s) => {
-      s.uniforms.uFar = this.far;
+      s.uniforms.uWind = G.uWind; s.uniforms.uFar = G.uTreeFar;
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aTree; attribute vec4 aInfo; uniform float uFar; varying vec3 vI;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 aTree; attribute vec4 aInfo; uniform float uFar, uTime; varying vec3 vI; varying float vDith;\n' + WIND_GLSL)
         .replace('#include <beginnormal_vertex>', `vec3 toC = normalize(vec3(cameraPosition.x - aTree.x, 0., cameraPosition.z - aTree.z)), rt = vec3(toC.z, 0., -toC.x);
           vec3 objectNormal = normalize(rt * position.x * 1.1 + vec3(0., .35 + position.y * .6, 0.) + toC * .55);`)
         .replace('#include <begin_vertex>', `float dd = length((aTree.xyz - cameraPosition) * vec3(1., .6, 1.));
-          float keep = step(uFar - 1., dd) * aTree.w;
-          vec3 transformed = aTree.xyz + (rt * position.x * aInfo.x * sign(aInfo.w - .5) + vec3(0., position.y * aInfo.y - .4, 0.)) * keep;
+          float keep = step(uFar - 14., dd) * aTree.w; vDith = smoothstep(uFar - 14., uFar, dd); vec3 sw = jadeWind(aTree.xyz + vec3(0., aInfo.y, 0.), 1.) * position.y * position.y * 1.2 * keep;
+          vec3 transformed = aTree.xyz + (rt * position.x * aInfo.x * sign(aInfo.w - .5) + vec3(0., position.y * aInfo.y - .4, 0.)) * keep + sw;
           vI = vec3(aInfo.w, position.y, 0.);`)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((aInfo.z + (position.x * .5 + .5) * .98 + .01) / 8., position.y);');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vI;')
-        .replace('#include <map_fragment>', 'vec4 tx = texture2D(map, vMapUv); diffuseColor.a = tx.a; tx.rgb /= max(tx.a, .08); diffuseColor.rgb = tx.rgb * tx.rgb * mix(vec3(.82, .92, .80), vec3(1.22, 1.10, .92), vI.x) * .98;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vI; varying float vDith;')
+        .replace('#include <map_fragment>', 'if (vDith < 1. && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) >= vDith) discard; vec4 tx = texture2D(map, vMapUv); diffuseColor.a = tx.a; tx.rgb /= max(tx.a, .08); diffuseColor.rgb = tx.rgb * tx.rgb * mix(vec3(.82, .92, .80), vec3(1.22, 1.10, .92), vI.x) * .98;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat io = mix(.45, 1., vI.y); reflectedLight.indirectDiffuse *= io; reflectedLight.directDiffuse *= mix(.7, 1., io); reflectedLight.indirectSpecular *= .2;');
     });
@@ -188,4 +205,4 @@ export class Forest {
     }
   }
 }
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _s = new THREE.Sphere();

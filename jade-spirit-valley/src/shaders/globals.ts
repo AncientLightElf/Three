@@ -22,6 +22,8 @@ export const G = {
   uMaskTex: { value: null as THREE.Texture | null },
   /** cave interior: centre xyz + radius; daylight fades out inside */
   uCave: { value: new THREE.Vector4(0, -999, 0, 1) },
+  /** distance where tree meshes hand over to impostors */
+  uTreeFar: { value: 1e6 },
   uPlayer: { value: new THREE.Vector3() },
 };
 

@@ -83,13 +83,14 @@ export class Terrain {
     return patch(mat, 'terrain', (sh) => {
       Object.assign(sh.uniforms, s.uniforms, {
         uNormalTex: { value: this.hf.normalTex }, uPaddyTex: { value: this.hf.paddyTex }, uFlowTex: { value: this.hf.flowTex },
+        uCove: { value: new THREE.Vector2(this.hf.layout.cove[0], this.hf.layout.cove[2]) },
         uSea: { value: this.hf.layout.sea },
         uMouth: { value: new THREE.Vector4(...cave) },
       });
       sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D uNormalTex, uPaddyTex, uFlowTex; uniform vec4 uMouth; uniform float uSea;
+          uniform sampler2D uNormalTex, uPaddyTex, uFlowTex; uniform vec4 uMouth; uniform vec2 uCove; uniform float uSea;
           ${NOISE_GLSL}\n${s.glsl}`)
         .replace('#include <map_fragment>', /* glsl */ `
           // opening for the cliff cave
@@ -104,7 +105,7 @@ export class Terrain {
           float dist = length(vJadeW - cameraPosition);
           float macro = jFbm(vJadeW.xz * .021), micro = jFbm(vJadeW.xz * .34);
           float steep = 1. - tN.y;
-          float wRock = smoothstep(.20, .34, steep + (macro - .5) * .16 + (micro - .5) * .08);
+          float wood = smoothstep(.15, .6, tM.b); float wRock = smoothstep(.20, .34, steep + (macro - .5) * .16 + (micro - .5) * .08 - wood * .13);
           float wPath = smoothstep(.25, .7, tM.r + (micro - .5) * .5) * (1. - wRock);
           float wWet = smoothstep(.30, .75, tM.g + (micro - .5) * .35) * (1. - wRock);
           float wFor = smoothstep(.25, .7, tM.b + (macro - .5) * .5) * (1. - wRock) * (1. - wPath) * (1. - wWet);
@@ -121,7 +122,15 @@ export class Terrain {
             if (dist < 26.) { Surf D = surfTri(L_ROCK, vJadeW * 4.3, tN, dist * 4.3); float dk = 1. - smoothstep(9., 26., dist); R.col *= mix(1., clamp(dot(D.col, vec3(.333)) * 4.2, .45, 1.6), dk * .8); R.n = normalize(R.n + (D.n - tN) * .75 * dk); }
             float mossy = smoothstep(.45, .8, tN.y + (macro - .5) * .9) * .75;
             R.col = mix(R.col, R.col * vec3(.50, .66, .30) * 1.25, mossy);
-            R.col *= .82 + .36 * jNoise(vec2(vJadeW.y * .11 + macro * 3., macro * 5.));
+            // granite wall: warm freshly broken faces, dark water streaks, mineral bands, plants on ledges
+            vec2 aw = abs(tN.xz); float facing = smoothstep(.35, .65, aw.x / (aw.x + aw.y + 1e-4)); vec3 across = vec3(vJadeW.x, vJadeW.z, vJadeW.y); float wall = smoothstep(.36, .62, steep);
+            float streak = mix(jFbm(across.xz * vec2(.16, .012)) * .65 + jNoise(across.xz * vec2(.55, .03)) * .35, jFbm(across.yz * vec2(.16, .012) + 40.) * .65 + jNoise(across.yz * vec2(.55, .03) + 9.) * .35, facing), patchy = jFbm(vJadeW.xz * .013 + vJadeW.y * .019);
+            float lum = dot(R.col, vec3(.30, .55, .15)); vec3 stone = lum * mix(vec3(.98, 1.0, .99), vec3(1.42, 1.13, .82), smoothstep(.36, .66, patchy)) * 1.12;
+            R.col = mix(R.col, stone, .75 * wall + .25); R.col *= mix(1., mix(.42, 1.22, smoothstep(.30, .62, streak)), wall * .85);
+            R.col *= .86 + .28 * jNoise(vec2(across.z * .09 + macro * 3., macro * 5.));
+            float ledge = smoothstep(.54, .68, jFbm(vJadeW.xz * .09 + vJadeW.y * vec2(.05, .11))) * (1. - smoothstep(.62, .80, steep)) * (.35 + .65 * wood);
+            ledge = max(ledge, (1. - smoothstep(48., 66., distance(vJadeW.xz, uCove))) * smoothstep(.34, .56, micro * .5 + macro * .4 + tN.y * .22));
+            R.col = mix(R.col, vec3(.052, .082, .026) * (.7 + .8 * micro), ledge * .85); R.rough = mix(R.rough, .95, ledge);
             S = surfMix(S, R, wRock);
           }
           // volcano: ash and scoria replace vegetation with altitude, embers near the vent

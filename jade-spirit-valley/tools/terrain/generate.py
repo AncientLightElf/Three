@@ -77,15 +77,16 @@ def dist_poly(px, pz):
 samp = lambda f, p: map_coordinates(f, [(p[:, 1] + SIZE / 2) / CELL, (p[:, 0] + SIZE / 2) / CELL], order=1)
 
 # --- layout ------------------------------------------------------------------------------------
-VOLC = (-12.0, -150.0)
-MX, MZ, MR, MY = -604.0, -560.0, 92.0, 106.0  # medieval town
+VOLC = (-835.0, -835.0)  # north-west corner
+MX, MZ, MR, MY = -575.0, -470.0, 92.0, 106.0  # medieval town
 TWX, TWZ, TWA, TWB = 640.0, 318.0, 80.0, 50.0; TY = 2.6; QUAY = TWZ + TWB  # harbour
 LAKES = [(372.0, -186.0, 158.0, 114.0, .32), (-322.0, -64.0, 80.0, 52.0, -.35)]  # cx, cz, rx, rz, slant
-east_hi = by_z([(-110, 322), (-40, 322), (20, 338), (70, 322), (120, 290), (160, 264), (196, 256), (230, 252), (270, 238), (310, 216), (350, 197), (400, 184), (446, 176)])
-west_hi = by_z([(-110, -326), (-40, -324), (20, -342), (70, -352), (120, -370), (160, -394), (196, -410), (230, -426), (290, -468), (350, -500), (410, -520), (470, -528), (530, -556), (590, -596), (650, -592), (720, -562), (790, -588), (850, -622), (900, -640)])  # its own way to the sea
-river_x = by_z([(440, 175), (446, 176), (500, 146), (560, 164), (620, 130), (690, 166), (760, 138), (830, 156), (900, 156)])
-west_x = by_z([(535, 158), (560, 132), (590, 86), (640, 32), (700, 8), (770, -32), (850, -56), (900, -60)])
-east_x = by_z([(560, 164), (582, 190), (612, 230), (655, 276), (720, 298), (790, 334), (850, 344), (900, 346)])
+BROOK = curve([[84, -172], [90, -132], [92, -92], [104, -52], [136, -28], [178, -30], [214, -54], [246, -88], [286, -118]], 160)  # World Tree -> elven city -> big lake
+east_hi = by_z([(-110, 322), (-40, 322), (20, 332), (70, 322), (120, 292), (160, 266), (196, 254), (230, 250), (270, 240), (310, 220), (350, 200), (400, 184), (446, 174)])
+west_hi = by_z([(-110, -326), (-40, -324), (20, -336), (80, -362), (140, -394), (196, -412), (250, -432), (320, -482), (390, -520), (460, -530), (530, -544), (610, -588), (690, -600), (770, -588), (840, -604), (900, -630)])
+river_x = by_z([(440, 175), (446, 174), (490, 160), (540, 148), (590, 144), (650, 150), (710, 156), (780, 152), (840, 154), (900, 158)])
+west_x = by_z([(520, 153), (545, 134), (580, 98), (630, 48), (690, 6), (760, -28), (840, -52), (900, -60)])
+east_x = by_z([(556, 146), (580, 164), (614, 206), (660, 262), (720, 304), (790, 334), (850, 346), (900, 350)])
 LEVEL = PchipInterpolator([-330, 14, 60, 150, 190, 195, 198.5, 240, 330, 343, 346.5, 398, 408, 411.5, 500, 600, 720, 815, 850, 1100],
                           [110, 110, 108, 102, 100, 98, 41, 39, 31, 30, 20.5, 18, 17.5, 12.5, 10, 6, 2.6, .35, 0, 0])
 level = lambda z: LEVEL(np.clip(z, -330, 1100))
@@ -95,9 +96,9 @@ CH = [  # polyline, half width
     (np.c_[river_x(zz(443, 900)), zz(443, 900)], lambda z: 5.6 + 3.1 * ss(560, 860, z)),
     (np.c_[east_hi(zz(-108, 449)), zz(-108, 449)], lambda z: 5.4 + 2.2 * np.exp(-((z - 200) / 26) ** 2)),
     (np.c_[west_hi(zz(-66, 900)), zz(-66, 900)], lambda z: 5.2 + 2.6 * ss(720, 860, z) + 2.2 * np.exp(-((z - 200) / 26) ** 2)),
-    (np.c_[west_x(zz(535, 900)), zz(535, 900)], lambda z: 4.6 + 3 * ss(700, 860, z)),
-    (np.c_[east_x(zz(560, 900)), zz(560, 900)], lambda z: 4.4 + 2.5 * ss(720, 860, z)),
-    (np.c_[river_x(zz(446, 556)) - 38 * np.sin(np.pi * (zz(446, 556) - 446) / 109) ** .8, zz(446, 556)], lambda z: 3.6 + 0 * z),
+    (np.c_[west_x(zz(520, 900)), zz(520, 900)], lambda z: 4.6 + 3 * ss(700, 860, z)),
+    (np.c_[east_x(zz(556, 900)), zz(556, 900)], lambda z: 4.4 + 2.5 * ss(720, 860, z)),
+    (BROOK, lambda z: 4.6 + 0 * z),
 ]
 dr = np.full((N, N), 1e9); hw = np.zeros((N, N)); FXm = np.zeros((N, N)); FZm = np.zeros((N, N)); edge = np.full((N, N), 1e9)
 for p, w in CH:
@@ -120,7 +121,8 @@ half = PchipInterpolator([180, 260, 330, 410, 470, 540, 640, 780, 1000], [470, 4
 warp = 26 * fbm(X, Z, 170, 4, o=3)
 flute = 13 * np.abs(noise(X, Z, 34, 11)) + 7 * np.abs(noise(X, Z, 15, 12))
 e = np.minimum(np.abs(X - 110) - half, np.abs(X - west_hi(np.clip(Z, -110, 900)) - 30) - 140) + warp + flute
-base = level(np.maximum(Z, 199.) + 4 * noise(X, X * 0, 30, 9))
+soft_level = lambda z: np.interp(z, np.arange(-330, 1101), gaussian_filter1d(level(np.maximum(np.arange(-330., 1101.), 199.)), 34, mode='nearest'))
+nb_ = ss(70, 22, dr); base = level(np.maximum(Z, 199.) + 4 * noise(X, X * 0, 30, 9)) * nb_ + soft_level(Z) * (1 - nb_)
 floor = base + 1.7 + 2.6 * (fbm(X, Z, 90, 5, o=8) + .25) + 6 * ss(28, 130, dr) * ss(700, 520, Z)
 strata = lambda t: t + .035 * np.sin(t * 34 + 3 * noise(X, Z, 60, 23)) * (t > 0) * (t < 1)
 prof = lambda t: .16 * ss(-.6, .1, t) + .60 * ss(0, .42, t) + .24 * ss(.55, 1.25, t)
@@ -135,11 +137,12 @@ eyes = np.full((N, N), 9.)
 for lx, lz, la, lb, ph in LAKES:
     u, v = X - lx, Z - lz; eyes = np.minimum(eyes, np.hypot((u * np.cos(ph) - v * np.sin(ph)) / la, (u * np.sin(ph) + v * np.cos(ph)) / lb) + (.16 * noise(X, Z, 115, 71) + .08 * noise(X, Z, 48, 73) + .03 * noise(X, Z, 17, 72)) * min(1, la / 130))
 ridge = ridged(X + warp, Z, 330, 6, 37)
-RANGE = curve([[-480, -40], [-345, -235], [-150, -372], [80, -436], [290, -428], [500, -318]], 500); drg, irg = dist_poly(RANGE[:, 0], RANGE[:, 1])
+RANGE = curve([[-420, -250], [-300, -420], [-150, -560], [80, -640], [300, -640], [520, -560]], 500); drg, irg = dist_poly(RANGE[:, 0], RANGE[:, 1])
 massif = np.exp(-((drg + 26 * noise(X, Z, 120, 76)) / 112) ** 2) * (.72 + .28 * np.sin(irg / 500 * 21 + 1.)) * ss(0, 40, irg) * ss(500, 455, irg)  # chain of peaks behind the volcano
 border = np.maximum(ss(-690, -960, Z) * .85, ss(-720, -970, X) * ss(260, -120, Z) * .7) * (.75 + .5 * noise(X, Z, 260, 77)); massif = np.maximum(massif, border)  # ranges carrying on inland
+massif = massif * 0  # mountains are grown further down
 upper = 112 + 7 * fbm(X, Z, 110, 5, o=36) + 9 * ss(20, 120, dr) * (dr < 900) + (70 + 330 * ridge ** 1.1) * massif * ss(1.15, 1.6, eyes)
-upper += 40 * ss(.1, .6, hills) * ss(1.5, 2.1, eyes) * ss(110, 220, np.hypot(X - MX, Z - MZ)) * inland
+upper += 9 * ss(.1, .6, hills) * ss(1.5, 2.1, eyes) * ss(110, 220, np.hypot(X - MX, Z - MZ)) * inland
 upper = upper - np.maximum(0, upper - 150) * ss(240, 100, np.abs(np.abs(X) - 330)) * ss(-20, 60, Z) * .8  # open shelf above the falls
 esc = Z - 198 - (150 * noise(X, X * 0 + 3, 300, 143) + 60) * ss(480, 700, np.abs(X)) - 15 * noise(X, X * 0 + 7, 47, 43) * ss(12, 30, dr) + .55 * (flute - 9) * ss(8, 22, dr) 
 drop = strata(prof(-esc / 30 + .45))
@@ -165,7 +168,7 @@ cone = np.where(vr < RIM, np.minimum(cone, LAVA - 14 + (rimh - LAVA + 14) * ss(3
 cmask = ss(1.02, 1.32, eyes) * ss(6, 34, edge)
 k_ = 22.; a_, b_ = h, cone * cmask; m_ = np.maximum(k_ - np.abs(a_ - b_), 0) / k_; h = np.maximum(a_, b_) + m_ * m_ * k_ * .25
 # spring ravine down the south flank
-SPRS = [curve([[60, -164], [98, -172], [136, -176], [176, -182], [214, -186], [244, -190]], 300), curve([[-84, -140], [-122, -126], [-166, -106], [-212, -88], [-258, -72]], 300)]
+SPRS = [curve([[-52, -330], [-98, -308], [-146, -262], [-186, -196], [-222, -130], [-262, -80]], 300)]
 for sp in SPRS:
     dspr, _ = dist_poly(sp[:, 0], sp[:, 1]); h -= 11 * np.exp(-(dspr / 8) ** 2) * ss(1.0, 1.12, eyes)
 
@@ -210,8 +213,15 @@ tdx = np.maximum(np.abs(X - TWX) - TWA, np.maximum(np.abs(Z - TWZ) - TWB, -9)); 
 
 # medieval town on the forehead plateau and the portal pads
 mq = np.hypot(X - MX, Z - MZ) + 4 * noise(X, Z, 40, 66); pm = ss(MR + 55, MR + 2, mq)
+# World Tree hill, throne terrace, stair ramp and the elven city floor
+TX, TZ, CY = 0.0, -338.0, 114.0
+hq = np.hypot((X - TX) / 158, (Z - TZ + 6) / 118) + .10 * noise(X, Z, 52, 151) + .05 * np.abs(noise(X, Z, 19, 152))
+hill = CY + 62 * (.22 * ss(1.15, .86, hq) + .30 * ss(.84, .76, hq) + .26 * ss(.66, .56, hq) + .22 * ss(.5, .2, hq))
+cq = np.hypot((X - 12) / 150, (Z + 72) / 88) + .05 * noise(X, Z, 40, 153); pc = ss(1.35, 1.0, cq) * ss(2, 10, edge)
+TERR = 150.0; ramp = CY + (TERR - CY) * np.clip((-150 - Z) / 78, 0, 1)
+pr = ss(16, 9, np.abs(X - TX)) * ((Z < -148) & (Z > -232)); ptt = ss(40, 30, np.abs(X - TX)) * ss(-228, -231, Z) * ss(-304, -296, Z)
 PORTALS = [("Kota Aldermoor", MX + 52, MZ + 34, 0.), ("Paviliun Tebing", PX + 34, PZ - 30, 0.), ("Desa Giok", VX - 58, VZ - 30, 0.), ("Pelabuhan", TWX - 62, TWZ - 34, 0.),
-           ("Danau Barat", -338., -150., 0.), ("Bibir Kawah", VOLC[0] + 6, VOLC[1] + RIM + 10, 0.), ("Sawah Muara", 232., 566., 0.)]
+           ("Danau Barat", -372., -128., 0.), ("Bibir Kawah", VOLC[0] + 6, VOLC[1] + RIM + 10, 0.), ("Sawah Muara", 232., 566., 0.), ("Kota Pohon Dunia", -44., -30., 0.)]
 
 # --- erosion -----------------------------------------------------------------------------------
 @nb.njit(cache=False)
@@ -246,23 +256,37 @@ def erode(h, n, seed):
 
 
 keep = h.copy(); flow = erode(h, 420_000, 3)
-prot = np.clip(sb + ss(38, 24, pq) + ss(80, 60, vr) + ss(1.2, 1.05, eyes), 0, 1); h = h * (1 - prot) + keep * prot
+prot = np.clip(sb + ss(38, 24, pq) + ss(80, 60, vr) + ss(1.2, 1.05, eyes) + ss(1.3, 1.1, hq) + pc, 0, 1); h = h * (1 - prot) + keep * prot
 h = h * (1 - fblend) + fh * fblend; paddy *= fblend > .97; tilled *= fblend > .97
 h = h * (1 - pv) + (VY + .5 * noise(X, Z, 45, 69)) * pv
 h = h * (1 - pt) + TY * pt
+h = np.maximum(h, np.where(hq < 1.3, hill, -99)); h = h * (1 - pc) + (CY + .25 * noise(X, Z, 45, 154)) * pc
+h = h * (1 - ptt) + TERR * ptt; h = h * (1 - pr) + (ramp - .5) * pr
 h = h * (1 - pm) + (MY + .5 * noise(X, Z, 60, 67)) * pm
 h = np.where((np.abs(X - TWX) < TWA + 6) & (((Z >= QUAY + 1) & (Z < QUAY + 74)) | BASIN), np.minimum(h, -4.5 - .05 * (Z - QUAY)), h)
 
 # --- carve water -------------------------------------------------------------------------------
 pn = np.where(Z < 0, eyes, 9.)
 wmin = np.minimum(wl, level(Z + 2.6)); lj = edge + 1.3 * noise(X, Z, 8, 74)
-bank = ss(-1.5, 19, edge); river = (Z > -112) & (Z < 905)
+bank = ss(-1.5, 19, edge); river = (Z > -178) & (Z < 905)
 low = np.minimum(h, wl + .3 + 24 * bank ** 1.4)
 bed = wmin - .25 - 1.5 * ss(.5, -5, lj)
 h = np.where(river & (edge < 25), np.where(edge < 0, np.minimum(low, bed), low), h)
 h = np.where(river & (edge > .8) & (edge < 60) & (sd < -30) & (pn > .98), np.maximum(h, np.maximum(wl, level(Z - 2.6)) + .14), h)
 pb = L0 - .25 - 1.8 * ss(1.0, .86, pn) - 9 * ss(.9, .3, pn)
 h = np.where(pn < 1, np.minimum(h, pb), h); h = np.where(pn < .6, np.maximum(h, L0 - 9 + 14 * ss(27, 11, pup)), h)
+
+CVX, CVZ = 436.0, -108.0
+cvq = np.hypot((X - CVX) / 50, (Z - CVZ) / 30) + .12 * noise(X, Z, 22, 161) + .06 * noise(X, Z, 9, 162)
+near_c = np.hypot(X - CVX, Z - CVZ) < 130
+shelf = L0 + 1.3 + 1.1 * noise(X, Z, 17, 163) + .5 * np.abs(noise(X, Z, 6, 164)) + 2.6 * ss(1.2, 2.2, cvq)
+spit = ss(1.75, 1.45, cvq) * ss(-60, -78, Z) * ss(8, 16, np.abs(X - CVX - 24 - .2 * (Z + 140)) + 60 * (Z > -120)); land = np.maximum(spit, ss(1.9, 1.5, cvq) * (Z > -100))
+h = np.where(near_c & (cvq >= 1), np.where(cvq < 1.9, h * (1 - land) + np.maximum(h, shelf) * land, h), h)
+h = np.where(near_c & (cvq < 1.06), L0 + .5 - 2.3 * ss(1.06, .45, cvq) + .28 * noise(X, Z, 8, 165) * ss(1, .8, cvq), h)
+MDX, MDZ = 384.0, -86.0; mdq = np.hypot((X - MDX) / 24, (Z - MDZ) / 30) + .16 * noise(X, Z, 15, 166); mound = 19 * (.45 * ss(1.15, .8, mdq) + .35 * ss(.8, .5, mdq) + .2 * ss(.5, .1, mdq)) + 1.6 * np.abs(noise(X, Z, 6, 167)) * ss(1.1, .8, mdq)
+h = np.where(near_c & (mdq < 1.2), np.maximum(h, L0 + .6 + mound), h)
+TH = (486.0, -104.0, L0 + 4.2); tq = np.hypot(X - TH[0], Z - TH[1]) + 2 * noise(X, Z, 12, 168); h = np.where(tq < 26, h * (1 - ss(22, 10.5, tq)) + TH[2] * ss(22, 10.5, tq), h)
+cv_ = lambda: near_c & (cvq < 1.3)
 
 # --- irrigation --------------------------------------------------------------------------------
 W_, E_x, M_ = lambda z: float(west_x(float(z))), lambda z: float(east_x(float(z))), lambda z: float(river_x(float(z)))
@@ -288,7 +312,10 @@ C = curve([[404, 284], [392, 262], [372, 240], [350, 226], [334, 219]])
 S = curve([[PX + 26, PZ - 24], [372, 148], [424, 158], [462, 192], [466, 236], [436, 274], [394, 290], [352, 312], [318, 338], [284, 372], [252, 404], [222, 434], [208, 458], [202, 494], [204, 540], [214, 576], [202, 602], [188, 624], [184, 660], [184, 700], [174, 740], [180, 780], [200, 812], [214, 846], [222, 868]], 1700)
 H_ = curve([[394, 290], [450, 300], [505, 312], [560, 318], [TWX - 60, TWZ], [TWX, TWZ]], 600)
 G_ = curve([[VX - 56, VZ], [VX - VR - 2, VZ], [VX - 26, VZ], [VX - 4, VZ]])
-V_ = curve([[222, 434], [200, 431], [176, 431], [146, 434], [104, 446], [50, 468], [-30, 494], [-120, 506], [-210, 516], [-300, 532], [-380, 548], [-450, 556], [-490, 536], [VX - 56, VZ + 24], [VX - 56, VZ]], 1100)  # long road to the far western village
+V_ = curve([[318, 338], [262, 331], [207, 329], [140, 331], [62, 326], [0, 340], [-90, 392], [-180, 452], [-270, 508], [-330, 536], [-380, 548], [-450, 556], [-490, 536], [VX - 56, VZ + 24], [VX - 56, VZ]], 1100)  # long road to the far western village
+E_ = curve([[52, -30], [84, -4], [130, 8], [190, 4], [250, -18], [290, -36], [322, -38], [370, -32], [410, -42], [440, -56], [470, -72], [482, -92]], 600)  # elven city -> lake cove
+Q_ = curve([[-36, -36], [-84, -26], [-138, -34], [-200, -88], [-262, -142], [-330, -150], [-372, -132]], 500)
+E2_ = curve([[440, -56], [466, -36], [470, -14]], 100)
 Wp = curve([[186, 648], [160, 642], [136, 637], [102, 634], [60, 632], [32, 634], [2, 640], [-38, 650], [-86, 654], [-132, 660]], 500)
 CAVE_Y = 70.0
 path_mask = np.zeros((N, N)); wet_guard = np.where(((edge < .5) & river) | (pn < 1), 0., 1.)
@@ -325,48 +352,83 @@ def lay(p, w, end=None, raw=None):
         y[k] = np.interp(L[k], [L[k][0], L[-1] - 14, L[-1]], [y[~k][-1], end, end]); y = gaussian_filter1d(y, 8, mode="nearest")
     d, i = dist_poly(p[:, 0], p[:, 1]); f = ss(w + 5, w, d) * wet_guard * ss(-.5, 2.5, edge); h = h * (1 - f) + y[i] * f
     path_mask = np.maximum(path_mask, ss(w + 1.1, w - .7, d + .7 * noise(X, Z, 4, 81)) * wet_guard)
-# --- karst peaks: sheer limestone towers in loose groups, kept clear of water, roads and settlements ---
-keepout = np.full((N, N), 1e9)
-for p in (A, B, C, S, H_, V_, Wp, G_): keepout = np.minimum(keepout, dist_poly(p[:, 0], p[:, 1])[0])
-keepout = np.minimum(keepout, edge - 12)
-for a, b, r_ in ((VX, VZ, 84), (MX, MZ, 150), (PX, PZ, 60), (*VOLC, 300), *((q[1], q[2], 26) for q in PORTALS)): keepout = np.minimum(keepout, np.hypot(X - a, Z - b) - r_)
-keepout = np.minimum(keepout, np.minimum(tdx + 0., 1e9) - 40); keepout = np.where(fblend > .02, 0, keepout); keepout = np.where((eyes < 1.25) | (sd > -60), 0, keepout)
-at_ = lambda x, z: (int(np.clip((z + SIZE / 2) / CELL, 0, N - 1)), int(np.clip((x + SIZE / 2) / CELL, 0, N - 1)))
-rk = np.random.default_rng(21); KARST = []
-GROUPS = [(-250, 300, 120, 13), (-60, 330, 130, 15), (60, 250, 80, 7), (-640, 330, 110, 12), (-700, 620, 120, 9), (-330, 700, 90, 7), (330, 480, 90, 8), (470, 470, 50, 4), (-300, 420, 90, 6), (620, 60, 100, 8), (240, -60, 60, 4), (-500, 120, 90, 6), (-460, -210, 80, 5)]
-for gx_, gz_, sp_, cnt in GROUPS:
-    for _ in range(cnt * 12):
-        if cnt == 0: break
-        x, z = rk.normal(gx_, sp_ * .62), rk.normal(gz_, sp_ * .62); r = rk.uniform(13, 27); H_k = r * rk.uniform(3.2, 5.6)
-        if keepout[at_(x, z)] < r * 1.25 or any(np.hypot(x - k[0], z - k[1]) < (r + k[2]) * .86 for k in KARST): continue
-        KARST.append((x, z, r, H_k)); cnt -= 1
-KARST += [(905, 610, 21, 92), (936, 636, 14, 60), (884, 652, 12, 46), (640, 912, 19, 84), (668, 936, 13, 58), (250, 1000, 13, 50), (952, 330, 20, 88), (978, 362, 14, 55), (820, 800, 24, 110), (850, 830, 15, 66), (770, 905, 15, 62), (420, -222, 13, 52), (440, -204, 10, 34), (330, -140, 11, 40)]
-ktop = np.zeros((N, N)); peaks = []
-for i, (x, z, r, H_k) in enumerate(KARST):
-    dx, dz = X - x, Z - z; near_ = np.hypot(dx, dz) < r * 2.2; a = np.arctan2(dz, dx)
-    q = np.hypot(dx, dz) / r * (1 + .16 * noise(X, Z, r * .9, 200 + i) + .07 * np.abs(noise(X, Z, r * .28, 300 + i))) + .05 * np.sin(a * 5 + i)
-    b0 = max(float(h[at_(x, z)]), -8.); shape = ss(1.06, .70, q) * .80 + .20 * np.sqrt(np.clip(1 - (q / .80) ** 2, 0, 1)) + .10 * ss(1.7, .9, q)
-    crag = H_k * (shape / 1.1) * (1 + .10 * noise(X, Z, r * .5, 400 + i))
-    h = np.where(near_, h + crag * ss(1.7, 1.4, q), h)
-    ktop = np.maximum(ktop, near_ * ss(.92, .6, q)); peaks.append([x, b0, z, r, H_k])
+# --- mountains: uplift against stream-power erosion (Braun & Willett implicit scheme), which grows branching ridges and valleys ---
+@nb.njit(cache=False)
+def evolve(z, U, talus, fixed, cs, dt, steps, seed):
+    n = z.shape[0]; M = n * n; np.random.seed(seed); z = z.ravel().copy(); U = U.ravel(); talus = talus.ravel(); fixed = fixed.ravel(); jit = 1 + .5 * (np.random.rand(M) - .5)
+    rec = np.empty(M, np.int64); L = np.empty(M); A = np.empty(M); cnt = np.empty(M + 1, np.int64); don = np.empty(M, np.int64); st = np.empty(M, np.int64)
+    for it in range(steps):
+        for k in range(M):
+            rec[k] = k; L[k] = cs; A[k] = cs * cs
+            if fixed[k]: continue
+            i, j = k // n, k % n; b = 0.
+            for a in range(-1, 2):
+                for c in range(-1, 2):
+                    if (a or c) and 0 <= i + a < n and 0 <= j + c < n:
+                        q = (i + a) * n + j + c; l = cs * (1.41421 if a and c else 1.); g = (z[k] - z[q]) / l
+                        if g > 0 and g * jit[q] > b: b = g * jit[q]; rec[k] = q; L[k] = l
+        cnt[:] = 0
+        for k in range(M):
+            if rec[k] != k: cnt[rec[k] + 1] += 1
+        for k in range(M): cnt[k + 1] += cnt[k]
+        pos = cnt[:-1].copy()
+        for k in range(M):
+            if rec[k] != k: don[pos[rec[k]]] = k; pos[rec[k]] += 1
+        m = 0
+        for k in range(M):
+            if rec[k] == k: st[m] = k; m += 1
+        r = 0
+        while r < m:
+            for q in range(cnt[st[r]], cnt[st[r] + 1]): st[m] = don[q]; m += 1
+            r += 1
+        for r in range(m - 1, -1, -1):
+            k = st[r]
+            if rec[k] != k: A[rec[k]] += A[k]
+        for r in range(m):
+            k = st[r]
+            if fixed[k]: continue
+            q = rec[k]; z[k] += dt * U[k]
+            if q != k: f = dt * A[k] ** .45 / L[k]; z[k] = min((z[k] + f * z[q]) / (1 + f), z[q] + talus[k] * L[k])
+    return z.reshape(n, n), A.reshape(n, n)
+
+
+roads = np.full((N, N), 1e9)
+for p in (B, E_, Q_, V_, S, A, C, H_): roads = np.minimum(roads, dist_poly(p[:, 0], p[:, 1])[0])
+free = ss(6, 46, roads) * ss(8, 60, edge) * ss(1.1, 1.5, eyes) * ss(1.15, 1.5, hq) * ss(1.15, 1.6, cq) * ss(MR + 8, MR + 80, mq) * ss(VR + 12, VR + 70, vq) * ss(-30, -130, sd) * ss(1.1, 1.8, tb) * ss(300, 400, vr) * (1 - np.clip(fblend * 1.5, 0, 1)) * ss(40, 75, np.hypot(X - PX, Z - PZ))
+blob = lambda x, z, a, b: np.exp(-((X - x + 24 * noise(X, Z, 90, 203)) / a) ** 2 - ((Z - z + 24 * noise(X, Z, 90, 204)) / b) ** 2)
+lift = np.maximum.reduce([34 * ss(-250, -470, Z), 26 * ss(500, 660, X) * ss(150, 40, Z), 25 * ss(-430, -570, X) * ss(560, 380, Z), 17 * blob(-235, 340, 120, 62), 15 * blob(455, 436, 60, 46), 13 * blob(-150, 60, 120, 60), 13 * blob(-300, 660, 90, 70), 9 * blob(30, 520, 70, 46)])
+lift *= free * np.clip(.85 + .5 * noise(X, Z, 210, 201) + .2 * noise(X, Z, 80, 202), .42, 1.5); grow = ss(.6, 3.2, lift)
+h2 = lambda a: a.reshape(N // 2, 2, N // 2, 2).mean((1, 3)); z0 = np.minimum(h, 150) + 3 * noise(X, Z, 14, 205) * grow; hard = 1.02 + .5 * noise(X, Z, 130, 206) + .35 * noise(X, Z, 34, 207)
+ev, area = evolve(h2(z0), h2(lift), h2(np.clip(hard, .62, 1.7)), h2(grow) < .02, CELL * 2, .15, 110, 5)
+up2 = lambda a: map_coordinates(a, np.mgrid[0:N, 0:N] / 2 - .25, order=3, mode="nearest"); ev = up2(gaussian_filter(ev, .55)); foot = gaussian_filter(z0, 40)
+# granite walls: the slope jumps where it crosses a wandering, vertically jointed contour
+joint = 12 * np.abs(noise(X, Z, 21, 208)) + 6 * np.abs(noise(X, Z, 8, 209)); rise = ev - foot; band = 46 + 34 * noise(X, Z, 170, 210) + joint
+for k_, sd_ in ((1., 211), (2.15, 212), (3.6, 213)): ev = ev + 58 * ss(-.12, .22, noise(X, Z, 190, sd_)) * ss(band * k_ - 5, band * k_ + 6, rise)
+ev += (1.6 * np.abs(noise(X, Z, 11, 214)) + .7 * noise(X, Z, 5, 215)) * ss(4, 30, rise)
+h = h * (1 - grow) + np.maximum(ev, np.minimum(h, 150) - 1) * grow; ktop = grow * ss(6, 26, rise)
+rk = np.random.default_rng(21); yy, xx = np.where((area > 2500) & (h2(grow) > .5) & (h2(rise) > 6)); pick = rk.permutation(len(yy))[:150]
+mist = [[(xx[k] + .5) * CELL * 2 - SIZE / 2, float(h[yy[k] * 2, xx[k] * 2]), (yy[k] + .5) * CELL * 2 - SIZE / 2] for k in pick]
 lay(A, 2.0, plat); lay(B, 1.7)
 Ls = np.r_[0, np.cumsum(np.hypot(*np.diff(S, axis=0).T))]; k1, k2 = np.argmin(np.hypot(S[:, 0] - 372, S[:, 1] - 148)), np.argmin(np.hypot(S[:, 0] - 352, S[:, 1] - 312))
 ys = gaussian_filter1d(np.maximum(samp(h, S), level(S[:, 1]) + .9), 16, mode="nearest"); ys[k1:k2] = np.interp(Ls[k1:k2], [Ls[k1], Ls[k2]], [ys[k1], ys[k2]]); ys = gaussian_filter1d(ys, 10, mode="nearest")
 lay(S, 2.2, raw=ys); kc = np.argmin(np.hypot(S[:, 0] - C[0, 0], S[:, 1] - C[0, 1]))
-lay(C, 2.4, raw=np.interp(np.arange(len(C)), [0, len(C) * .9, len(C) - 1], [ys[kc], CAVE_Y, CAVE_Y])); lay(G_, 2.3); lay(V_, 2.1); lay(H_, 2.4); lay(Wp, 1.5)
+lay(C, 2.4, raw=np.interp(np.arange(len(C)), [0, len(C) * .9, len(C) - 1], [ys[kc], CAVE_Y, CAVE_Y])); lay(G_, 2.3); lay(V_, 2.1); lay(E_, 2.0); lay(E2_, 1.7); lay(Q_, 2.0); lay(H_, 2.4); lay(Wp, 1.5)
 path_mask = np.maximum(path_mask, np.clip(ss(15, 10, vq) + .75 * ss(VR - 9, VR - 14, vq) * ss(.05, .3, noise(X, Z, 13, 70) + .12), 0, 1))
 path_mask = np.maximum(path_mask, ss(1.04, .97, tb) * (.55 + .45 * ss(-.2, .2, noise(X, Z, 17, 98))) * wet_guard)
 path_mask = np.maximum(path_mask, np.clip(ss(24, 20, mq) + ss(4.2, 3, np.abs(mq - 56)) + ss(3.6, 2.6, np.abs(X - MX)) * ss(78, 74, mq), 0, 1))
 path_mask *= 1 - ss(-42, -20, sd) * (tb > 1.02)
 mouth = ss(7.5, 5, np.hypot(X - C[-1, 0], Z - C[-1, 1])); h = h * (1 - mouth) + CAVE_Y * mouth
-VQ = [PORTALS[5][1], PORTALS[5][2]]; tops = [i for i in range(60, 440) if 0 < i]; sm = gaussian_filter(h, 3); ph = samp(sm, RANGE); pk = int(np.argmax(np.where((np.arange(500) > 150) & (np.arange(500) < 260), ph, 0))); PEAK = RANGE[pk]
+VQ = [PORTALS[5][1], PORTALS[5][2]]; sm = np.where((np.abs(X + 205) < 125) & (np.abs(Z + 540) < 100), gaussian_filter(h, 3), 0); pk = np.unravel_index(sm.argmax(), sm.shape); PEAK = np.array([X[pk], Z[pk]])
 TR = [trail(B[-1], (MX + MR - 6, MZ), .15, 2.0),                      # mountain road: lake -> medieval town
-      trail((MX + 8, MZ + MR - 8), (-338., -150.), .17, 1.7),          # town -> western tarn
-      trail((VX - 56, VZ - 4), (-338., -150.), .19, 1.8),              # village -> western tarn
-      trail(B[430], VQ, .36, 1.25),                                    # crater climb
+      trail((MX + 8, MZ + MR - 8), (-372., -124.), .17, 1.7),          # town -> western tarn
+      trail((VX - 56, VZ - 4), (-372., -124.), .19, 1.8),              # village -> western tarn
+      trail((MX - MR + 12, MZ - 24), VQ, .36, 1.25),                                    # crater climb
       trail((MX + MR - 10, MZ + 20), PEAK, .34, 1.25),
       trail((MX - MR + 6, MZ), (-1012., -470.), .15, 2.0)]             # continental road, continues on the next map                 # summit climb
 q_ = np.hypot(X - PEAK[0], Z - PEAK[1]); f = ss(13, 6, q_); PY = float(samp(h, PEAK[None])[0]); h = h * (1 - f) + PY * f; path_mask = np.maximum(path_mask, ss(6, 4.5, q_)); h = np.minimum(h, HMAX - 1)
+brook = dist_poly(BROOK[:, 0], BROOK[:, 1])[0]; box_ = lambda x, z, a, b: np.maximum(np.abs(X - x) - a, np.abs(Z - z) - b)
+city = np.maximum.reduce([ss(38, 33, np.hypot(X, Z + 92)), ss(9.5, 7, np.abs(X)) * (Z < -100) * (Z > -156), ss(13.5, 12, brook) * (Z < -46) * (Z > -164), *(ss(4, 0, box_(*b_)) for b_ in ((-44, -90, 13, 58), (-84, -84, 24, 9), (72, -92, 20, 9), (124, -92, 14, 36), (0, -148, 62, 7), (-40, -34, 10, 14))), ss(.7, .95, ptt)]) * ss(4.5, 5.6, brook)
+path_mask = np.maximum(path_mask, city * (.62 + .38 * ss(-.25, .05, noise(X, Z, 9, 171))))
 PORT = []
 for nm, qx, qz, _ in PORTALS:
     qy = float(samp(h, np.array([[qx, qz]]))[0]); d = np.hypot(X - qx, Z - qz); f = ss(12, 5.5, d); h = h * (1 - f) + qy * f
@@ -374,13 +436,22 @@ for nm, qx, qz, _ in PORTALS:
 top = ss(15, 11, np.hypot(X - PX, Z - PZ)); h = h * (1 - top) + plat * top
 for m in (paddy, tilled, canal): m *= 1 - path_mask
 
+CASC = []
+def cascade(pts, w, step, n=220):
+    """stream stepping down the slope: carve a terraced bed and record the water line"""
+    global h
+    p = curve(pts, n); y = np.minimum.accumulate(gaussian_filter1d(samp(h, p), 3, mode="nearest")); f = y / step; k = np.floor(f); ys = np.minimum.accumulate((k + ss(.0, .32, f - k)) * step); ys = np.maximum(ys, L0 - .1); ys = np.minimum(ys, y + .4)
+    d, i = dist_poly(p[:, 0], p[:, 1]); g = ss(w * 1.9 + 1.5, w * .8, d); h = h * (1 - g) + (ys[i] - .35 * ss(w * 1.2, w * .5, d)) * g; CASC.append((p, ys, w)); return d
+wetc = np.full((N, N), 1e9)
+for pts, w, st in (([[380, -78], [388, -84], [396, -91], [404, -99], [412, -105]], 3.4, 4.2), ([[376, -88], [384, -96], [393, -105], [402, -112]], 2.4, 3.6), ([[384, -70], [394, -75], [405, -83], [414, -92]], 1.8, 3.0),
+                   ([[34, -304], [50, -278], [64, -250], [74, -222], [82, -190], [84, -170]], 5.0, 15.), (SPRS[0][::20], 3.6, 12.)): wetc = np.minimum(wetc, cascade(pts, w, st) - w)
 soft = gaussian_filter(h, .7); near = ((edge < 30) & river | (np.abs(pn - 1) < .3)) & (tb > 1.1) & (np.abs(X - TWX) > TWA + 8); h = np.where(near, soft, h)
 h = np.where(river & (edge < -.6), np.minimum(h, wmin - .3), h)
 gy, gx = np.gradient(h, CELL); slope = np.hypot(gx, gy)
-wet = np.clip(ss(8, 0, edge) * river + ss(1.12, 1.0, pn) , 0, 1) * (tb > 1.05)
+wet = np.clip(ss(8, 0, edge) * river + ss(1.12, 1.0, pn) , 0, 1) * (tb > 1.05); wet = np.maximum(wet, .55 * ss(2.5, 0, wetc)); mossy = near_c * ss(2.6, 1.6, cvq); wet = np.where(cvq < 1.0, np.maximum(wet, near_c * 1.), wet)
 forest = np.clip(ss(-.15, .35, fbm(X, Z, 120, 4, o=91)) * .75 + .45 * ss(.05, .5, fl) * ss(1., .8, fl) + .35 * (drop > .5) + .4 * ss(.25, .6, hills), 0, 1) * ss(1.5, .7, slope) * (1 - wet) * (1 - path_mask)
 forest *= ss(5, 22, edge) * ss(-34, -80, sd) * (1 - np.clip(fblend * 1.3, 0, 1)) * ss(VR + 2, VR + 14, vq) * ss(1.08, 1.4, tb) * ss(MR + 2, MR + 26, mq) * ss(28, 50, np.hypot(X - PX - 10, Z - PZ + 8)) * ss(430, 330, h) * (1 - ash) * ss(110, 150, vr)
-forest = np.maximum(forest, ktop * ss(2.6, 1.2, slope) * .95)
+forest = np.maximum(forest, ktop * ss(1.75, 1.15, slope) * .98 * (1 - path_mask))
 h = np.clip(h, HMIN + .01, HMAX - .01)
 
 # --- bake light --------------------------------------------------------------------------------
@@ -424,7 +495,7 @@ np.stack(layers).tofile(f"{OUT}/shadow.bin")  # rel = (v/255)^2 * 224 - 12 metre
 np.dstack([u8(half2(path_mask)), u8(half2(wet)), u8(half2(forest)), u8(AO)]).tofile(f"{OUT}/mask.bin")
 np.dstack([u8(np.maximum(paddy, canal)), u8(np.maximum(tilled, canal))]).tofile(f"{OUT}/farm.bin")
 fk = ss(9, -1, edge) * river * ss(.55, 1.05, pn)
-np.dstack([u8(half2(FXm * fk) * .5 + .5), u8(half2(FZm * fk) * .5 + .5), u8(half2(ash)), u8(half2(np.maximum(ss(MR + 4, MR - 2, mq), ss(1.08, 1.0, tb))))]).tofile(f"{OUT}/flow.bin")
+np.dstack([u8(half2(FXm * fk) * .5 + .5), u8(half2(FZm * fk) * .5 + .5), u8(half2(ash)), u8(half2(np.maximum(np.maximum(ss(MR + 4, MR - 2, mq), ss(1.08, 1.0, tb)), city)))]).tofile(f"{OUT}/flow.bin")
 
 r3 = lambda a: [round(float(v), 2) for v in np.ravel(a)]
 pl = lambda p, k=6: dict(x=r3(p[::k, 0]), z=r3(p[::k, 1]))
@@ -439,9 +510,10 @@ json.dump(dict(
     lakes=[[*l[:4], L0] for l in LAKES], volcano=r3([*VOLC, RIM, LAVA]), springs=[pl(p, 10) for p in SPRS],
     pavilion=r3([PX, plat, PZ]), cave=r3([C[-1, 0], CAVE_Y, C[-1, 1], -np.pi / 2]), village=r3([VX, VZ, VR, VY, np.pi]), town=r3([TWX, TWZ, TWA, TWB, TY]),
     fields=[r3(f[:4]) for f in fields], farms=[r3(f[:5]) for f in FARMS], canals=[pl(p, 12) for p, _ in CANALS],
-    paths=[pl(p) for p in (A, B, C, S, G_, Wp, H_, V_, *TR)], summit=r3([*PEAK[:1], PY, *PEAK[1:]]), medieval=r3([MX, MZ, MR, MY]), portals=PORT, bridges=[crossing(S[half_s], CH[4][0]), crossing(Wp, CH[0][0]), crossing(Wp, CH[3][0]), crossing(V_, CH[1][0])],
-    karst=[r3(k) for k in peaks],
-    spawn=[PX + 3, PZ + 13]), open(f"{OUT}/layout.json", "w"), separators=(",", ":"))
+    paths=[pl(p) for p in (A, B, C, S, G_, Wp, H_, V_, *TR)], summit=r3([*PEAK[:1], PY, *PEAK[1:]]), medieval=r3([MX, MZ, MR, MY]), portals=PORT, bridges=[crossing(S[half_s], CH[4][0]), crossing(Wp, CH[0][0]), crossing(Wp, CH[3][0]), crossing(V_, CH[1][0]), crossing(E_, CH[1][0]), crossing(np.array([[60., -92.], [76., -92.], [92., -92.], [108., -92.], [124., -92.]]), BROOK)],
+    mist=[r3(k) for k in mist], elven=r3([TX, CY, TERR, TZ, 0]), cove=r3([CVX, L0, CVZ]), tea=r3([TH[0], TH[2], TH[1]]),
+    cascades=[dict(x=r3(p[::2, 0]), y=r3(y[::2]), z=r3(p[::2, 1]), w=w) for p, y, w in CASC],
+    spawn=[CVX + 6, CVZ + 35], spawnYaw=0.10), open(f"{OUT}/layout.json", "w"), separators=(",", ":"))
 
 if "--preview" in sys.argv:
     from PIL import Image
@@ -453,4 +525,4 @@ if "--preview" in sys.argv:
     c = c * lit; dp = np.clip(-h / 24, 0, 1)[..., None] ** .6; sea_ = np.array([.22, .60, .62]) * (1 - dp) + np.array([.03, .16, .27]) * dp; c = np.where((h < SEA)[..., None], sea_, c)
     c[pn < 1] = [.05, .22, .30]; c[(h < wl) & (edge < 3) & river & (pn >= 1) & (h > SEA)] = [.16, .46, .52]; c = mix(c, ss(50, 42, vr), [1.5, .42, .06])
     im = Image.fromarray((np.clip(c, 0, 1) ** (1 / 1.7) * 255).astype(np.uint8)); im.save(f"{OUT}/preview.png"); im.crop((212, 300, 812, 1000)).resize((1200, 1400), 3).save(f"{OUT}/preview_zoom.png")
-    print("ocean share", round(float((h < SEA).mean()), 3), "peak", round(float(h.max())), "cave", C[-1], CAVE_Y, "bridges", [crossing(S[half_s], CH[4][0]), crossing(Wp, CH[0][0]), crossing(Wp, CH[3][0]), crossing(V_, CH[1][0])])
+    print("summit", PEAK, PY, "ocean share", round(float((h < SEA).mean()), 3), "peak", round(float(h.max())), "cave", C[-1], CAVE_Y, "bridges", [crossing(S[half_s], CH[4][0]), crossing(Wp, CH[0][0]), crossing(Wp, CH[3][0]), crossing(V_, CH[1][0])])

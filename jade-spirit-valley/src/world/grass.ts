@@ -19,8 +19,9 @@ export class Grass {
   private ring(scene: THREE.Scene, map: THREE.Texture, count: number, radius: number, inner: number, size: number, msaa: boolean) {
     const g = new THREE.InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [];
     // x: -1..1 across, y: 0..1 up, z: card index
-    for (let c = 0; c < 2; c++) for (let k = 0; k < 3; k++) for (const x of [-1, 1]) pos.push(x, k / 2, c);
-    for (let c = 0; c < 2; c++) for (let k = 0; k < 2; k++) { const o = c * 6 + k * 2; idx.push(o, o + 1, o + 3, o, o + 3, o + 2); }
+    const seg = inner ? 1 : 2;
+    for (let c = 0; c < 2; c++) for (let k = 0; k <= seg; k++) for (const x of [-1, 1]) pos.push(x, k / seg, c);
+    for (let c = 0; c < 2; c++) for (let k = 0; k < seg; k++) { const o = c * (seg + 1) * 2 + k * 2; idx.push(o, o + 1, o + 3, o, o + 3, o + 2); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
@@ -56,12 +57,12 @@ export class Grass {
           if (patchy > .56) { cell = 9.; hgt *= 1.35; }
           if (fl > .70 && aOff.z > .62) { cell = jNoise(gp * .04) > .5 ? 10. : 11.; hgt = .55; wid = .34; }
           float dens = (1. - smoothstep(.12, .4, mk.r)) * smoothstep(.62, .80, tn.y) * (1. - smoothstep(.3, .7, mk.g)) * smoothstep(3.2, 6.5, gy) * (1. - smoothstep(.1, .5, zn.b)) * (1. - .55 * mk.b) * (1. - .75 * zn.a);
-          if (mk.g > .28 && mk.g < .75 && gy > 4. && aOff.z > .55) { cell = 15.; hgt = 1.25; wid = .5; dens = 1.; }
+          if (mk.g > .28 && mk.g < .75 && gy > 4. && aOff.z > .62 && jNoise(gp * .09 + 70.) > .60) { cell = 15.; hgt = .95; wid = .42; dens = 1.; }
           if (rice > .5) { cell = 12.; hgt = .78; wid = .36; dens = 1.; }
           if (field > .5) { dens = 1.; if (plot > .62) { cell = 14.; hgt = .30; wid = .34; dens = step(.45, aOff.z); } else if (plot > .22) { cell = 13.; hgt = .95; wid = .42; } else { cell = 8.; hgt = .30; } }
           if (farm.x > .3 && canal > .3) dens = 0.;
           if (length(gp - uMouth.xz) < 10.) dens = 0.;
-          float k = step(aOff.z * .98, dens) * (1. - smoothstep(uRad.x * .78, uRad.x * .98, d)) * smoothstep(uRad.y * .8, uRad.y * 1.3 + .001, d + step(uRad.y, .01) * 10.);
+          float k = smoothstep(1.4, 3.4, distance(vec3(gp.x, gy + .4, gp.y), cameraPosition)) * step(aOff.z * .98, dens) * (1. - smoothstep(uRad.x * .78, uRad.x * .98, d)) * smoothstep(uRad.y * .8, uRad.y * 1.3 + .001, d + step(uRad.y, .01) * 10.);
           float sz = mix(1., uRad.z, .8); float ang = aOff.w * 6.283 + position.z * 1.571; vec2 ax = vec2(cos(ang), sin(ang));
           vec3 lp = vec3(ax.x * position.x * wid * sz, position.y * hgt * mix(1., uRad.z, .22), ax.y * position.x * wid * sz) * k;
           if (cell > 13.5 && cell < 14.5) lp = vec3(position.x * wid, .10 + .16 * abs(position.x), (position.y - .5) * 2. * wid) * k * (1. - position.z);
