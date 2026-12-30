@@ -121,24 +121,33 @@ vec3 jadeWind(vec3 w, float k){
   return (dir * (gust * .80 + bob * (.10 + .16 * gust)) + cr * flut * (.05 + .13 * gust)) * k * uWind.z * .42;
 }`;
 
+/** per-tree variation shared by every detail level: hue and crown density from the trunk position */
+export const TREE_GLSL = /* glsl */ `
+float treeHue(vec2 p){ return fract(p.x * .317 + p.y * .171); }
+float treeSparse(vec2 p){ return step(.58, fract(p.x * .131 + p.y * .223)); }
+vec3 treeTint(float h){ return h < .5 ? mix(vec3(.68, .84, .82), vec3(.94, .98, .88), h * 2.) : mix(vec3(.94, .98, .88), vec3(1.20, 1.06, .78), h * 2. - 1.); }`;
+/** share of leaf cards kept by sparse crowns */
+export const SPARSE = 0.68;
+
 export function foliageMaterial(map: THREE.Texture, msaa: boolean) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: msaa ? 0.28 : 0.42, alphaToCoverage: msaa, side: THREE.DoubleSide, roughness: 0.72 });
   return patch(m, `foliage${msaa}`, (s) => {
     s.uniforms.uWind = G.uWind;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 color; varying vec3 vLeaf; varying float vFade; uniform float uTime, uTreeFar;\n${WIND_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 color; varying vec3 vLeaf; varying float vFade; uniform float uTime, uTreeFar;\n${WIND_GLSL}\n${TREE_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLeaf = vec3(color.r, color.b, 0.);
         #ifdef USE_INSTANCING
           vFade = smoothstep(uTreeFar - 14., uTreeFar, length((instanceMatrix[3].xyz - cameraPosition) * vec3(1., .6, 1.))) * step(length(instanceMatrix[0].xyz), 4.);
-          vec3 anchor = (instanceMatrix * vec4(transformed, 1.)).xyz; vLeaf.z = fract(instanceMatrix[3].x * 3.17 + instanceMatrix[3].z * 1.71);
+          vec3 anchor = (instanceMatrix * vec4(transformed, 1.)).xyz; vLeaf.z = treeHue(instanceMatrix[3].xz);
+          if (color.b > ${SPARSE.toFixed(2)} && treeSparse(instanceMatrix[3].xz) * step(length(instanceMatrix[0].xyz), 4.) > .5) transformed = vec3(0.);
           transformed += transpose(mat3(instanceMatrix)) * jadeWind(anchor, color.g);
         #endif`);
     s.fragmentShader = leafShading(s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLeaf; varying float vFade;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLeaf; varying float vFade;\n${TREE_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vFade > 0. && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) < vFade) discard;
-        diffuseColor.rgb *= mix(vec3(.82, .92, .80), vec3(1.22, 1.10, .92), vLeaf.z) * (.80 + .36 * vLeaf.y);
+        diffuseColor.rgb *= treeTint(vLeaf.z) * (.80 + .36 * vLeaf.y);
         float leafOcc = vLeaf.x;`));
   }) as THREE.MeshStandardMaterial;
 }
@@ -147,8 +156,8 @@ export function foliageMaterial(map: THREE.Texture, msaa: boolean) {
 export const leafShading = (f: string) => f
   .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
   .replace('#include <aomap_fragment>', /* glsl */ `#include <aomap_fragment>
-    reflectedLight.indirectDiffuse *= leafOcc; reflectedLight.directDiffuse *= mix(.45, 1., leafOcc); reflectedLight.indirectSpecular *= .25 * leafOcc; reflectedLight.directSpecular *= .35;
+    reflectedLight.indirectDiffuse *= leafOcc; reflectedLight.directDiffuse *= mix(.5, 1., leafOcc); reflectedLight.indirectSpecular *= .25 * leafOcc; reflectedLight.directSpecular *= .35;
     #if NUM_DIR_LIGHTS > 0
-    { vec3 vd = normalize(vViewPosition), ld = directionalLights[0].direction; float back = pow(max(dot(-vd, ld), 0.), 3.) * .9 + max(dot(-normal, ld), 0.) * .35;
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, .45) * directionalLights[0].color * back * leafOcc * jadeSun(vJadeW) * .42; }
+    { vec3 vd = normalize(vViewPosition), ld = directionalLights[0].direction; float back = pow(max(dot(-vd, ld), 0.), 3.) * 1.15 + max(dot(-normal, ld), 0.) * .55;
+      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.0, .5) * directionalLights[0].color * back * mix(.35, 1., leafOcc) * jadeSun(vJadeW) * .5; }
     #endif`);

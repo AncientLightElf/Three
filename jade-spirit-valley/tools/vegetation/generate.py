@@ -44,7 +44,7 @@ def needle(dense):
     def spray(x, y, a, L, k):
         def f(t, x, y, a):
             for sg in (-1, 1):
-                for _ in range(k): c.leaf(x, y, a + sg * r.uniform(.35, .95), r.uniform(75, 125) * (1.1 - .4 * t), 7.5, pick("#3f5a2c", "#4d6a33", "#35502a", "#5a7539", "#466238"), 1, .72)
+                for _ in range(k * 2): c.leaf(x, y, a + sg * r.uniform(.35, .95), r.uniform(80, 130) * (1.1 - .4 * t), 4.6, pick("#4a6534", "#58753b", "#3f5a30", "#68844a", "#516d42", "#768c50"), 1, .72)
         twig(c, x, y, a, L, f, 24, "#4d3a28", 8)
     for a in np.linspace(-.85, .85, 7 if dense else 5): spray(S * .5, S * .98, -np.pi / 2 + a, S * r.uniform(.62, .8) * (1 - .25 * abs(a)), 3 if dense else 2)
     return c
@@ -104,7 +104,7 @@ def cabbage():
     return c
 def atlas():
     G = ["#6a7f3a", "#7a8c44", "#5a7033", "#8a9650", "#97995a"]
-    C = [needle(True), needle(False), cluster("leaf", ["#5b7233", "#6a823c", "#4c632c", "#7a8f48", "#86964c"], 13, 88, 46), cluster("maple", ["#8f3a1e", "#a84d22", "#b9642a", "#7b2f1c", "#c07a34"], 8, 82, 24), palm(), fern(), cluster("leaf", ["#6d8a3f", "#7f9a4a", "#5d7a36", "#93a65a"], 10, 150, 22, "#7a8648"), cluster("leaf", ["#4b6530", "#587339", "#3f582a", "#6b8244"], 17, 60, 34),
+    C = [needle(True), needle(False), cluster("leaf", ["#5b7233", "#6a823c", "#4c632c", "#7a8f48", "#86964c"], 13, 88, 46), cluster("maple", ["#8f4526", "#a4592c", "#ad7038", "#7f3d26", "#b08a45", "#94803f"], 8, 82, 24), palm(), fern(), cluster("leaf", ["#6d8a3f", "#7f9a4a", "#5d7a36", "#93a65a"], 10, 150, 22, "#7a8648"), cluster("leaf", ["#4b6530", "#587339", "#3f582a", "#6b8244"], 17, 60, 34),
          tuft(170, G, (5, 9), (.42, .97), .20, .9), tuft(120, G + ["#a59a5c"], (5, 9), (.5, .98), .15, .55), flowers(["#f1ede0", "#f3d777", "#efe6c8"], "#d8a02c"), flowers(["#8f78c4", "#c784b0", "#7d8fd6"], "#e8d080"), grain(["#7e9a45", "#8ea552", "#6c8a3c"], ["#c2b060", "#b5a052"], 7, False), grain(["#c0a458", "#b0924a", "#cdb46c"], ["#d9bd74", "#c9a85a", "#e2cb8a"], 11, True), cabbage(), seeded()]
     A = np.zeros((4 * CELL, 4 * CELL, 4), np.uint8)
     for i, c in enumerate(C):
@@ -156,10 +156,10 @@ def sansui_pine(name, H, lean, lod, seed):
     return m.save(name)
 
 def conifer(name, H, lod, seed):
-    global r; r = np.random.default_rng(seed); m = Mesh(); P = path([(0, -.6, 0), (.08, H * .4, .05), (-.05, H * .75, 0), (0, H, 0)], 8 if not lod else 3); m.tube(P, np.linspace(.30, .03, len(P)) * H / 15, 9 if not lod else 4, .2, .35); n = 74 if not lod else 24
+    global r; r = np.random.default_rng(seed); m = Mesh(); P = path([(0, -.6, 0), (.08, H * .4, .05), (-.05, H * .75, 0), (0, H, 0)], 8 if not lod else 3); m.tube(P, np.linspace(.30, .03, len(P)) * H / 15, 9 if not lod else 4, .2, .35); n = 74 if not lod else 32
     for i in range(n):
         t = (i / n) ** .92; y = H * (.13 + .85 * t); a = i * 2.4 + r.normal(0, .25); L = H * (.235 * (1 - t) ** .82 + .035) * r.uniform(.8, 1.12); d = v3(np.cos(a), 0, np.sin(a)); up = unit(d + v3(0, .22 - .50 * (1 - t), 0)); side = v3(-d[2], 0, d[0])
-        for z in ((0,) if lod else (0, 1)): m.card("needle", d * .05 + v3(0, y - z * .14 * L, 0), unit(up + v3(0, -.35 * z, 0)), unit(side + v3(0, r.normal(0, .30) + z * .5, 0)), L * (1.05 if not lod else 1.15), L * (.82 if not lod else 1.5), v3(d[0], .75, d[2]), .42 + .5 * t, .7, .35, 2 if not lod else 1)
+        for z in (0, 1): m.card("needle", d * .05 + v3(0, y - z * .14 * L, 0), unit(up + v3(0, -.35 * z, 0)), unit(side + v3(0, r.normal(0, .30) + z * .5, 0)), L * (1.05 if not lod else 1.15), L * (.82 if not lod else 1.15), v3(d[0], .75, d[2]), .42 + .5 * t, .7, .35, 2 if not lod else 1)
     m.card("needle2", v3(0, H * .93, 0), v3(0, 1, 0), v3(1, 0, 0), H * .10, H * .06, v3(0, 1, .3), 1, 1); return m.save(name)
 
 def broadleaf(name, H, spread, cell, lod, seed, k=1.):

@@ -40,8 +40,9 @@ export async function stones(scene: THREE.Scene, hf: Heightfield, a: Assets, sur
   const under: THREE.Matrix4[][][] = [];
   for (let i = 0; i < 34000 * q.scatterDensity; i++) {
     id++; const x = (h(id) - 0.5) * 2000, z = (h(id + 0.4) - 0.5) * 2000, f = hf.maskAt(x, z, 2);
-    if (f < 0.12 || h(id + 0.1) > f + 0.25 || hf.height(x, z) < 4 || hf.slope(x, z) > 1.1 || marks.blocked(x, z)) continue;
-    const k = h(id + 0.7) > 0.45 ? 1 : 0, s = 0.7 + 0.9 * h(id + 0.3); o.position.set(x, hf.height(x, z) - 0.05, z); o.rotation.set(0, h(id + 0.2) * 6.28, 0); o.scale.setScalar(s); o.updateMatrix();
+    const fringe = f < 0.6;
+    if (f < 0.08 || h(id + 0.1) > (fringe ? 0.55 : f + 0.25) || hf.height(x, z) < 4 || hf.slope(x, z) > 1.1 || marks.blocked(x, z)) continue;
+    const k = h(id + 0.7) > (fringe ? 0.8 : 0.45) ? 1 : 0, s = (0.6 + 1.1 * h(id + 0.3)) * (fringe && !k ? 1.2 : 1); o.position.set(x, hf.height(x, z) - 0.05, z); o.rotation.set(0, h(id + 0.2) * 6.28, 0); o.scale.setScalar(s); o.updateMatrix();
     ((under[Math.floor((x + 1024) / 128) + Math.floor((z + 1024) / 128) * 16] ??= [[], []])[k]).push(o.matrix.clone());
   }
   under.forEach((t, i) => t?.forEach((l, k) => { if (!l.length) return; const m = new THREE.InstancedMesh(k ? fern : bush, leaf, l.length); l.forEach((v, j) => m.setMatrixAt(j, v)); m.receiveShadow = true; m.castShadow = k === 0; m.computeBoundingSphere(); scene.add(m); near.push({ m, x: (i % 16) * 128 - 960, z: Math.floor(i / 16) * 128 - 960, r: 70 * q.lod + 95 }); }));
