@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Heightfield } from './heightfield';
-import type { SurfaceSet } from './surfaces';
+import { GROUND_GLSL, type SurfaceSet } from './surfaces';
 import { NOISE_GLSL, patch } from '../shaders/globals';
 
 const CHUNK = 64; // cells
@@ -91,7 +91,7 @@ export class Terrain {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D uNormalTex, uPaddyTex, uFlowTex; uniform vec4 uMouth; uniform vec2 uCove; uniform float uSea;
-          ${NOISE_GLSL}\n${s.glsl}`)
+          ${NOISE_GLSL}\n${GROUND_GLSL}\n${s.glsl}`)
         .replace('#include <map_fragment>', /* glsl */ `
           // opening for the cliff cave
           vec3 mq = vJadeW - uMouth.xyz; vec2 md = vec2(cos(uMouth.w), sin(uMouth.w)); mq = vec3(dot(mq.xz, md), mq.y, mq.z * md.x - mq.x * md.y);
@@ -108,10 +108,10 @@ export class Terrain {
           float wood = smoothstep(.15, .6, tM.b); float wRock = smoothstep(.20, .34, steep + (macro - .5) * .16 + (micro - .5) * .08 - wood * .13);
           float wPath = smoothstep(.25, .7, tM.r + (micro - .5) * .5) * (1. - wRock);
           float wWet = smoothstep(.30, .75, tM.g + (micro - .5) * .35) * (1. - wRock);
-          float wFor = smoothstep(.25, .7, tM.b + (macro - .5) * .5) * (1. - wRock) * (1. - wPath) * (1. - wWet);
+          float wFor = forestShare(tM.b, macro) * (1. - wRock) * (1. - wPath) * (1. - wWet);
           Surf S = surfTop(L_GRASS, vJadeW, tN, dist);
-          S.col *= mix(vec3(.80, .92, .66), vec3(1.18, 1.10, .82), macro);
-          Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = mix(F.col * vec3(.66, .74, .56), S.col * vec3(.50, .60, .42), .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
+          S.col = grassGround(S.col, macro);
+          Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = forestGround(F.col, S.col, .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
           S = surfMix(S, F, wFor);
           S = surfMix(S, surfTop(L_GRAVEL, vJadeW, tN, dist), wWet);
           vec4 zone = texture2D(uFlowTex, muv);

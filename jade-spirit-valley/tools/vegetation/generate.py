@@ -91,6 +91,12 @@ def grain(cols, ear, n, up):
         a = r.normal(0, .14); L = r.uniform(.66, .8) * S; b = r.normal(0, .3) if up else r.choice([-1, 1]) * r.uniform(.8, 1.5); x, y = c.blade(S * .5 + r.normal(0, S * .11), a, L, 7, cols[0], b); d = -np.pi / 2 + a + b
         for k in range(13): x += np.cos(d) * 11; y += np.sin(d) * 11; d += .0 if up else np.sign(b) * .07; [c.leaf(x, y, d + z * .55, 30, 11, pick(*ear), 1) for z in (-1, 1)]; up and [c.line([(x, y), (x + np.cos(d + z * .25) * 62, y + np.sin(d + z * .25) * 62)], ear[0], 2) for z in (-1, 1)]
     return c
+def seeded():
+    c = tuft(95, ["#6f833c", "#7f8d48", "#8f9550"], (5, 9), (.3, .72), .14, .6)
+    for _ in range(17):
+        a = r.normal(0, .13); b = r.normal(0, .5); x, y = c.blade(S * .5 + r.normal(0, S * .12), a, r.uniform(.62, .84) * S, 5, "#9a9a58", b); d = -np.pi / 2 + a + b
+        for k in range(16): x += np.cos(d) * 8; y += np.sin(d) * 8; [c.leaf(x, y, d + z * r.uniform(.3, .6), 24 * (1.1 - k / 18), 6, pick("#b8a86a", "#a8985c", "#c6b87c"), 1) for z in (-1, 1)]
+    return c
 def cabbage():
     c = Cell()
     for ring, k in ((1., 11), (.74, 9), (.5, 8), (.3, 6)):
@@ -99,7 +105,7 @@ def cabbage():
 def atlas():
     G = ["#6a7f3a", "#7a8c44", "#5a7033", "#8a9650", "#97995a"]
     C = [needle(True), needle(False), cluster("leaf", ["#5b7233", "#6a823c", "#4c632c", "#7a8f48", "#86964c"], 13, 88, 46), cluster("maple", ["#8f3a1e", "#a84d22", "#b9642a", "#7b2f1c", "#c07a34"], 8, 82, 24), palm(), fern(), cluster("leaf", ["#6d8a3f", "#7f9a4a", "#5d7a36", "#93a65a"], 10, 150, 22, "#7a8648"), cluster("leaf", ["#4b6530", "#587339", "#3f582a", "#6b8244"], 17, 60, 34),
-         tuft(70, G, (9, 17), (.35, .85), .13), tuft(44, G + ["#b0a468", "#a59a5c"], (9, 15), (.6, .98), .10, .5), flowers(["#f1ede0", "#f3d777", "#efe6c8"], "#d8a02c"), flowers(["#8f78c4", "#c784b0", "#7d8fd6"], "#e8d080"), grain(["#7e9a45", "#8ea552", "#6c8a3c"], ["#c2b060", "#b5a052"], 7, False), grain(["#c0a458", "#b0924a", "#cdb46c"], ["#d9bd74", "#c9a85a", "#e2cb8a"], 11, True), cabbage(), tuft(34, ["#75883f", "#8a9450", "#a39c5c"], (12, 20), (.7, .97), .09, .3)]
+         tuft(170, G, (5, 9), (.42, .97), .20, .9), tuft(120, G + ["#a59a5c"], (5, 9), (.5, .98), .15, .55), flowers(["#f1ede0", "#f3d777", "#efe6c8"], "#d8a02c"), flowers(["#8f78c4", "#c784b0", "#7d8fd6"], "#e8d080"), grain(["#7e9a45", "#8ea552", "#6c8a3c"], ["#c2b060", "#b5a052"], 7, False), grain(["#c0a458", "#b0924a", "#cdb46c"], ["#d9bd74", "#c9a85a", "#e2cb8a"], 11, True), cabbage(), seeded()]
     A = np.zeros((4 * CELL, 4 * CELL, 4), np.uint8)
     for i, c in enumerate(C):
         a = np.asarray(c.im.resize((CELL, CELL), Image.LANCZOS)).astype(float); m = a[..., 3] > 150; idx = distance_transform_edt(~m, return_distances=False, return_indices=True); rgb = a[..., :3][idx[0], idx[1]]
@@ -203,6 +209,7 @@ def rock(name, seed, sx, sy, sz, detail, rough=1.):
 
 
 atlas()
+if "--atlas" in sys.argv: sys.exit()
 for l in (0, 1):
     s = f"_lod{l}"
     print(l, dict(pine_a=sansui_pine("pine_a" + s, 9.5, 2.4, l, 3), pine_b=sansui_pine("pine_b" + s, 7., -2.6, l, 8), conifer=conifer("conifer" + s, 17., l, 4), broad=broadleaf("broad" + s, 11., 1., "broad", l, 6), maple=broadleaf("maple" + s, 8., 1.15, "maple", l, 9), palm=palmtree("palm" + s, 9., l, 2), bamboo=bamboo("bamboo" + s, 9., l, 7)))

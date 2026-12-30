@@ -12,6 +12,12 @@ export interface SurfaceSet {
   size: number;
 }
 
+/** albedo of open ground shared by the terrain and by grass roots: `g` and `f` are grass and forest floor samples */
+export const GROUND_GLSL = /* glsl */ `
+vec3 grassGround(vec3 g, float macro){ return g * mix(vec3(.80, .92, .66), vec3(1.18, 1.10, .82), macro); }
+vec3 forestGround(vec3 f, vec3 lit, float k){ return mix(f * vec3(.66, .74, .56), lit * vec3(.50, .60, .42), k); }
+float forestShare(float mask, float macro){ return smoothstep(.25, .7, mask + (macro - .5) * .5); }`;
+
 /** colour+height array and normal.xy+rough+ao array → 2 samplers for all ground materials. */
 export async function loadSurfaces(base: string, load: (url: string) => Promise<HTMLImageElement>, size: number, aniso: number): Promise<SurfaceSet> {
   const cv = new OffscreenCanvas(size, size), cx = cv.getContext('2d', { willReadFrequently: true })!;
