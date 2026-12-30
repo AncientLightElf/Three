@@ -45,9 +45,9 @@ async function boot() {
     const hf = await Heightfield.load(assets.terrainBase);
     installGlobals(hf);
     const pipe = new Pipeline(renderer, q);
-    const [surf, atlas] = await Promise.all([loadSurfaces(assets.textureBase, assets.image, q.tier === 'low' ? 512 : 1024, q.anisotropy), assets.foliageAtlas(), assets.loadMaterials()]), leaf = foliageMaterial(atlas, q.msaa > 0);
+    const [surf, atlas, cliff] = await Promise.all([loadSurfaces(assets.textureBase, assets.image, q.tier === 'low' ? 512 : 1024, q.anisotropy), assets.foliageAtlas(), assets.cliff(), assets.loadMaterials()]), leaf = foliageMaterial(atlas, q.msaa > 0);
     const colliders = new Colliders(hf), marks = new Landmarks(scene, hf, assets, colliders, leaf);
-    const terrain = new Terrain(hf, surf, q.lod);
+    const terrain = new Terrain(hf, surf, q.lod, cliff, q.cliffDetail);
     scene.add(terrain.group);
     backdrop(scene, hf, surf);
     const [elf, inosuke] = await Promise.all([Character.load(assets, 'elf'), Character.load(assets, 'inosuke'), marks.build()]);

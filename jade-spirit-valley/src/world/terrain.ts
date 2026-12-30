@@ -12,7 +12,7 @@ export class Terrain {
   private chunks: { cx: number; cz: number; box: THREE.Box3; geo: (THREE.BufferGeometry | undefined)[]; mesh: THREE.Mesh; lod: number }[] = [];
   private index: THREE.BufferAttribute[] = [];
 
-  constructor(private hf: Heightfield, surfaces: SurfaceSet, private lodScale: number) {
+  constructor(private hf: Heightfield, surfaces: SurfaceSet, private lodScale: number, private cliff: THREE.Texture, private detail: boolean) {
     this.group.name = 'terrain';
     const mat = this.material(surfaces);
     for (const step of LODS) this.index.push(this.makeIndex(CHUNK / step));
@@ -80,17 +80,18 @@ export class Terrain {
   private material(s: SurfaceSet) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const cave = this.hf.layout.cave;
+    if (this.detail) mat.defines = { ...mat.defines, CLIFF_DETAIL: '' };
     return patch(mat, 'terrain', (sh) => {
       Object.assign(sh.uniforms, s.uniforms, {
         uNormalTex: { value: this.hf.normalTex }, uPaddyTex: { value: this.hf.paddyTex }, uFlowTex: { value: this.hf.flowTex },
         uCove: { value: new THREE.Vector2(this.hf.layout.cove[0], this.hf.layout.cove[2]) },
-        uSea: { value: this.hf.layout.sea },
+        uSea: { value: this.hf.layout.sea }, uCliff: { value: this.cliff },
         uMouth: { value: new THREE.Vector4(...cave) },
       });
       sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D uNormalTex, uPaddyTex, uFlowTex; uniform vec4 uMouth; uniform vec2 uCove; uniform float uSea;
+          uniform sampler2D uNormalTex, uPaddyTex, uFlowTex; uniform sampler2D uCliff; uniform vec4 uMouth; uniform vec2 uCove; uniform float uSea;
           ${NOISE_GLSL}\n${GROUND_GLSL}\n${s.glsl}`)
         .replace('#include <map_fragment>', /* glsl */ `
           // opening for the cliff cave
@@ -126,18 +127,35 @@ export class Terrain {
           float soak = smoothstep(.03, .45, tM.g + (micro - .5) * .12) * (1. - wRock); S.col *= mix(1., .58, soak); S.rough *= mix(1., .62, soak);
           if (wPath * (1. - zone.a) > .01) S = surfMix(S, surfTop(L_PATH, vJadeW, tN, dist), wPath * (1. - zone.a));
           if (wPath * zone.a > .01) S = surfMix(S, surfTop(L_COBBLE, vJadeW, tN, dist), wPath * zone.a);
+          // shape of the wall itself: hollows and ribs from the slope field, rubble where the ground above is cliff
+          vec2 px = vec2(5. / (2. * uMapHalf), 0.);
+          vec3 e0 = texture2D(uNormalTex, muv + px.xy).xyz, e1 = texture2D(uNormalTex, muv - px.xy).xyz, e2 = texture2D(uNormalTex, muv + px.yx).xyz, e3 = texture2D(uNormalTex, muv - px.yx).xyz;
+          float curve = clamp((e0.x - e1.x + e2.z - e3.z) * 1.6, -1., 1.), up = 1. - (texture2D(uNormalTex, muv - normalize(tN.xz + 1e-4) * px.x * 2.2).y * 2. - 1.);
+          float talus = smoothstep(.30, .46, up + (micro - .5) * .16) * (1. - wRock) * (1. - wPath) * (1. - tM.g) * (1. - zone.b);
+          if (talus > .01) { Surf G2 = surfTop(L_GRAVEL, vJadeW, tN, dist, .42); G2.col *= vec3(.98, .95, .88) * (.62 + .5 * macro); S = surfMix(S, G2, talus * smoothstep(.25, .62, micro * .7 + talus * .35) * .9); }
           if (wRock > .01) {
+            // 64 m relief sheet on the two upright planes: joints, bedding, runnels
+            vec2 wa = pow(abs(tN.xz), vec2(4.)); wa /= wa.x + wa.y + 1e-5; vec3 cp = vec3(vJadeW.x + (macro - .5) * 26., vJadeW.y + (jNoise(vJadeW.xz * .011) - .5) * 40., vJadeW.z + (macro - .5) * 26.) / 64., cx = surfDx / 64., cy = surfDy / 64.;
+            vec3 ca = textureGrad(uCliff, cp.zy, cx.zy, cy.zy).xyz, cb = textureGrad(uCliff, cp.xy + .37, cx.xy, cy.xy).xyz; vec2 ta = ca.xy * 2. - 1., tb = cb.xy * 2. - 1.;
+            float relief = ca.z * wa.x + cb.z * wa.y; vec3 big = vec3(tb.x * wa.y, ta.y * wa.x + tb.y * wa.y, ta.x * wa.x);
+            #ifdef CLIFF_DETAIL
+            { ca = textureGrad(uCliff, cp.zy * 3.3 + .21, cx.zy * 3.3, cy.zy * 3.3).xyz; cb = textureGrad(uCliff, cp.xy * 3.3 + .53, cx.xy * 3.3, cy.xy * 3.3).xyz; ta = ca.xy * 2. - 1.; tb = cb.xy * 2. - 1.;
+              relief += (ca.z * wa.x + cb.z * wa.y - .5) * .6; big += vec3(tb.x * wa.y, ta.y * wa.x + tb.y * wa.y, ta.x * wa.x) * .55; }
+            #endif
+            float upright = smoothstep(.26, .55, steep); vec3 cN = normalize(tN + big * 1.25 * upright);
             Surf R = surfTri(L_ROCK, vJadeW, tN, dist, 1.);
             if (dist < 26.) { Surf D = surfTri(L_ROCK, vJadeW, tN, dist, 4.3); float dk = 1. - smoothstep(9., 26., dist); R.col *= mix(1., clamp(dot(D.col, vec3(.333)) * 4.2, .45, 1.6), dk * .8); R.n = normalize(R.n + (D.n - tN) * .75 * dk); }
-            float mossy = smoothstep(.45, .8, tN.y + (macro - .5) * .9) * .75;
+            R.n = normalize(R.n + (cN - tN) * 1.1); float mossy = smoothstep(.62, .88, cN.y + (macro - .5) * .5) * .75;
             R.col = mix(R.col, R.col * vec3(.50, .66, .30) * 1.25, mossy);
             // granite wall: warm freshly broken faces, dark water streaks, mineral bands, plants on ledges
             vec2 aw = abs(tN.xz); float facing = smoothstep(.35, .65, aw.x / (aw.x + aw.y + 1e-4)); vec3 across = vec3(vJadeW.x, vJadeW.z, vJadeW.y); float wall = smoothstep(.36, .62, steep);
             float streak = mix(jFbm(across.xz * vec2(.16, .012)) * .65 + jNoise(across.xz * vec2(.55, .03)) * .35, jFbm(across.yz * vec2(.16, .012) + 40.) * .65 + jNoise(across.yz * vec2(.55, .03) + 9.) * .35, facing), patchy = jFbm(vJadeW.xz * .013 + vJadeW.y * .019);
             float lum = dot(R.col, vec3(.30, .55, .15)); vec3 stone = lum * mix(vec3(.98, 1.0, .99), vec3(1.42, 1.13, .82), smoothstep(.36, .66, patchy)) * 1.12;
-            R.col = mix(R.col, stone, .75 * wall + .25); R.col *= mix(1., mix(.42, 1.22, smoothstep(.30, .62, streak)), wall * .85);
+            R.col = mix(R.col, stone, .75 * wall + .25); R.col *= mix(1., mix(.58, 1.14, smoothstep(.30, .62, streak)), wall * .7);
             R.col *= .86 + .28 * jNoise(vec2(across.z * .09 + macro * 3., macro * 5.));
-            float ledge = smoothstep(.54, .68, jFbm(vJadeW.xz * .09 + vJadeW.y * vec2(.05, .11))) * (1. - smoothstep(.62, .80, steep)) * (.35 + .65 * wood);
+            float ledge = smoothstep(.54, .68, jFbm(vJadeW.xz * .09 + vJadeW.y * vec2(.05, .11))) * smoothstep(.40, .62, cN.y) * (1. - smoothstep(.55, .72, steep)) * (.35 + .65 * wood);
+            // hollows hold shadow and damp, ribs are bleached
+            float form = (relief - .5) * 1.5 * upright - curve * .55; R.col *= clamp(1. + form, .34, 1.62); R.ao *= clamp(1. + form * .7, .42, 1.);
             ledge = max(ledge, (1. - smoothstep(48., 66., distance(vJadeW.xz, uCove))) * smoothstep(.34, .56, micro * .5 + macro * .4 + tN.y * .22));
             R.col = mix(R.col, vec3(.052, .082, .026) * (.7 + .8 * micro), ledge * .85); R.rough = mix(R.rough, .95, ledge);
             S = surfMix(S, R, wRock);

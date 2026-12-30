@@ -45,11 +45,14 @@ float jadeFogAmount(vec3 cam, vec3 p){
   vec3 d = p - cam; float L = length(d); float k = uFog.y;
   float a = exp(-max(cam.y - uFog.z, -40.) * k), t = d.y * k;
   float integ = abs(t) > 1e-3 ? (1. - exp(-t)) / t : 1.;
-  return min(1. - exp(-uFog.x * L * a * integ), uFog.w);
+  return min(1. - exp(-uFog.x * L * a * integ - L * .00034), uFog.w); // valley haze + clear-air scattering that also reaches the summits
 }
 vec3 jadeFog(vec3 col, vec3 cam, vec3 p){
-  float f = jadeFogAmount(cam, p); vec3 dir = normalize(p - cam);
-  return mix(col, jadeFogColor(dir), f);
+  float f = jadeFogAmount(cam, p), L = length(p - cam), far = 1. - exp(-L * .00085); vec3 dir = (p - cam) / max(L, 1e-3), air = jadeFogColor(dir);
+  // nearby haze is neutral; with distance colour drains first, then ranges turn blue, then pale
+  float glow = pow(max(dot(dir, uSun), 0.), 3.); air *= mix(vec3(1.04, 1., .94), mix(vec3(.78, .95, 1.17), vec3(.98, 1.04, 1.12), far * far), far) * (1. - glow) + glow;
+  col = mix(col, vec3(dot(col, vec3(.25, .6, .15))) * vec3(.92, 1., 1.10), far * .6);
+  return mix(col, air, f);
 }`;
 
 export const TERRAIN_LIGHT_GLSL = /* glsl */ `

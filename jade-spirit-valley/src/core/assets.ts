@@ -90,6 +90,13 @@ export class Assets {
     this.materials.stained = new THREE.MeshStandardMaterial({ name: 'stained', map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.25, side: THREE.DoubleSide });
   }
 
+  /** large-scale cliff relief: rg = normal, b = cavity */
+  async cliff() {
+    const t = new THREE.Texture(await this.image(`${this.textureBase}/cliff.webp`));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.anisotropy; t.needsUpdate = true;
+    return t;
+  }
+
   /** foliage atlas with colour preserved under transparent texels */
   async foliageAtlas() {
     const [d, a] = await Promise.all(['diff', 'alpha'].map((k) => this.image(`${this.textureBase}/foliage_${k}.webp`)));

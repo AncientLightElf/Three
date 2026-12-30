@@ -1,5 +1,5 @@
 """Seamless PBR sets, built by splatting real shapes (blades, leaves, pebbles, planks) into a height buffer.
-usage: python generate.py <outdir>  ->  {name}_{diff,nor,arm}.webp   (arm: r = AO, g = roughness, b = height)"""
+usage: python generate.py <outdir> [names…]  ->  {name}_{diff,nor,arm}.webp   (arm: r = AO, g = roughness, b = height)"""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 import numba as nb
@@ -167,7 +167,19 @@ def bark():
     w = noise(1.8, 1, 30, 141); d, i, r = cells(230, 142); dx = ((U * 1.0 + .07 * (w - .5)) * N).astype(int) % N; dy = ((V * .5) * N).astype(int) % N; a = np.abs(noise(1.25, 3, 90, 143, ax=1, ay=5.) - .5) * 2; b = np.abs(noise(1.2, 6, 200, 144, ax=1, ay=4.) - .5) * 2; g = noise(.9, 10, 512, 145, ax=1, ay=3)
     H = ss(.02, .55, a) * .75 + .22 * ss(0, .5, b) + .14 * g; c = lin("#6b5745") * (.35 + .75 * H)[..., None] * (.85 + .3 * w)[..., None]; l = ss(.62, .72, noise(1.4, 3, 120, 146))[..., None] * .4; save("bark", c * (1 - l) + lin("#8a8d72") * l * .8, H, .9, 9, 8, 1.6)
 
+def cliff():
+    """64 m of granite wall: joints, strata ledges and water runnels.  {cliff}.webp: r,g = normal, b = relief (cavity dark, ridge light)"""
+    w = noise(1.9, 1, 14, 301) - .5; w2 = noise(1.7, 3, 60, 302) - .5; H = np.zeros((N, N)); r = np.random.default_rng(303)
+    for n, sx, a, seed in ((26, .42, 1.1, 304), (110, .5, .7, 305), (520, .8, .30, 310)):   # tall blocks split by joints, each block at its own depth
+        g = int(np.sqrt(n)); P = r.random((n, 2)); Q = np.stack([(U + .05 * w + .012 * w2) % 1 * 2.6, (V + .06 * w2) % 1], -1).reshape(-1, 2); P[:, 0] *= 2.6
+        d, i = cKDTree(P * [1, sx], boxsize=[2.6, sx]).query(Q * [1, sx], k=2); e = ((d[:, 1] - d[:, 0]) * np.sqrt(n / (2.6 * sx))).reshape(N, N); H += a * (.62 * r.random(n)[i[:, 0]].reshape(N, N) - .24 * ss(.14, .0, e) * ss(.35, .62, noise(1.6, 2, 24, seed + 20)) - .10 * ss(.6, .0, e) + .10 * (np.sin(r.random(n)[i[:, 0]].reshape(N, N) * 40) * (U * 2.6 - P[i[:, 0], 0].reshape(N, N)) * np.sqrt(n)).clip(-1, 1))
+    s = (V + .05 * w + .014 * w2 + .035 * np.sin(V * 12.566)) % 1 * 7; k = np.floor(s).astype(int) % 7; f = s - np.floor(s); t = r.random(7)[k]; on = ss(.42, .62, noise(1.6, 1, 10, 306))
+    H += on * (.30 * t * (1 - ss(.0, .75, f)) - .30 * ss(.10, .0, np.minimum(f, 1 - f)))                                                 # bedding steps
+    run = noise(1.35, 5, 220, 307, ax=1., ay=9.); H += .13 * (run - .5) + .20 * (noise(1.3, 8, 512, 308) - .5) - .10 * ss(.06, .0, np.abs(noise(1.3, 4, 120, 309, ax=1., ay=7.) - .5)); H = blur(H, 1.6)
+    gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 6; gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * 6; q = np.sqrt(1 + gx ** 2 + gy ** 2); c = np.clip(.5 + .80 * (H - blur(H, 34)) + .35 * (H - blur(H, 6)), 0, 1)
+    Image.fromarray((np.clip(np.dstack([-gx / q * .5 + .5, gy / q * .5 + .5, c]), 0, 1) * 255).round().astype(np.uint8)).save(f"{OUT}/cliff.webp", quality=88)
+
 
 if __name__ == "__main__":
-    F = [grass, forest, rock, gravel, path, sand, soil, cobble, wood, woodDark, plaster, roof, roofRed, stone, thatch, bark]
+    F = [f for f in [grass, forest, rock, gravel, path, sand, soil, cobble, wood, woodDark, plaster, roof, roofRed, stone, thatch, bark, cliff] if len(sys.argv) < 3 or f.__name__ in sys.argv[2:]]
     with ProcessPoolExecutor(4) as ex: [f.result() for f in [ex.submit(f) for f in F]]

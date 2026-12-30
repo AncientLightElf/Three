@@ -28,6 +28,12 @@ export async function stones(scene: THREE.Scene, hf: Heightfield, a: Assets, sur
   }
   for (const [cx, cz, rx, rz] of hf.layout.lakes) for (let i = 0; i < rx * 1.7; i++) { id++; const t = h(id) * 6.283; for (let r = 0.6; r < 1.5; r += 0.012) { const x = cx + Math.cos(t) * rx * r, z = cz + Math.sin(t) * rz * r; if (hf.height(x, z) > hf.layout.lakes[0][4] - 0.5) { put(x + h(id + 0.1) * 2, z, 0.3 + 2.1 * h(id + 0.6) ** 3, id); break; } } }
   for (let i = 0; i < 5200 * q.scatterDensity; i++) { id++; const x = (h(id) - 0.5) * 2000, z = (h(id + 0.4) - 0.5) * 2000, s = hf.slope(x, z), y = hf.height(x, z); if (y < -3 || (y < 4 && h(id + 0.9) > 0.35) || s > 1.6 || (s < 0.35 && h(id + 0.9) > 0.22)) continue; put(x, z, 0.35 + 2.6 * h(id + 0.6) ** 4, id); }
+  // rubble at the foot of cliffs
+  for (let i = 0; i < 26000 * q.scatterDensity; i++) {
+    id++; const x = (h(id) - 0.5) * 1960, z = (h(id + 0.4) - 0.5) * 1960; if (hf.height(x, z) < 3 || hf.slope(x, z) > 0.75 || hf.maskAt(x, z, 1) > 0.2) continue;
+    const n = hf.normal(x, z), l = Math.hypot(n.x, n.z) || 1, d = 5 + 9 * h(id + 0.3); if (hf.slope(x - (n.x / l) * d, z - (n.z / l) * d) < 1.25) continue;
+    for (let k = 0; k < 3; k++) { id++; put(x + (h(id + 0.1) - 0.5) * 7, z + (h(id + 0.2) - 0.5) * 7, 0.25 + 1.9 * h(id + 0.6) ** 3.5, id, 0.3); }
+  }
   // cove: mossy boulders and slabs standing in clear shallow water, rubble along the brook
   const [vx, vy, vz] = hf.layout.cove;
   for (let i = 0; i < 520; i++) { id++; const t = h(id) * 6.283, r = Math.sqrt(h(id + 0.3)) * 1.5, x = vx + Math.cos(t) * r * 50, z = vz + Math.sin(t) * r * 32, y = hf.height(x, z), edge = Math.abs(y - vy); if (y < vy - 1.7 || y > vy + 5 || h(id + 0.8) > Math.exp(-edge * 0.9) + 0.06) continue; put(x, z, 0.22 + 1.9 * h(id + 0.6) ** 3.2, id, h(id + 0.4) > 0.6 ? 0.45 : 0.3); }

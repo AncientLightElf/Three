@@ -95,12 +95,15 @@ export class Effects {
           else { t = fract(uTime * .012 + aK.y); p += vec3(uWind.x * 330. * t * t, 300. * sqrt(t) , uWind.y * 330. * t * t); p.xz += (fract(aP.xz * 7.3) - .5) * 100. * t; s = 26. + 120. * t; a = .62 * smoothstep(0., .06, t) * pow(1. - t, .8); }
           vK = vec4(aK, a, t); vU = position.xy; vec4 v = viewMatrix * vec4(p, 1.); float r = aK.y * 6.28 + uTime * .03; v.xy += aK.x < .5 ? position.xy * s * vec2(1.9, .52) : mat2(cos(r), sin(r), -sin(r), cos(r)) * position.xy * s; vP = (inverse(viewMatrix) * v).xyz; vB = aK.x < 1.5 ? vP.y - aP.y : 99.; vV = -v.z; gl_Position = projectionMatrix * v; }`,
       fragmentShader: `varying vec3 vP; varying vec2 vU; varying vec4 vK; varying float vV, vB; uniform sampler2D tScene; uniform vec2 uRes; ${LIT}\n${NOISE_GLSL}\n${FOG_GLSL}\n${TERRAIN_LIGHT_GLSL}
-        void main(){ float d = length(vU); if (d > 1.) discard; float n = jFbm(vU * 1.7 + vK.y * 50. + uTime * .05); float soft = vK.x > 2.5 ? 30. : vK.x < .5 ? 7. : 2.;
-          float a = smoothstep(1., .1, d + (n - .5) * .9) * vK.z * clamp((texture2D(tScene, gl_FragCoord.xy / uRes).a - vV) / soft, 0., 1.) * smoothstep(.5, soft, vV) * smoothstep(-.5, vK.x < .5 ? 7. : 1.5, vB);
+        void main(){ float d = length(vU); if (d > 1.) discard; float n = jFbm(vU * 1.7 + vK.y * 50. + uTime * .05); float soft = vK.x > 2.5 ? 30. : vK.x < .5 ? 30. : 2.;
+          vec2 ij = vec2(fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), fract(52.9829189 * fract(dot(gl_FragCoord.yx + 17., vec2(.06711056, .00583715)))));
+          // average the gap to the scene over a jittered footprint, otherwise every rib of a cliff prints a line into the mist
+          vec2 sp = gl_FragCoord.xy / uRes, off = (ij - .5) * (vK.x < .5 ? min(9. / max(vV, 1.), .03) : 0.); float zc = texture2D(tScene, sp).a, gap = 0.; for (int i = 0; i < 4; i++) { float zs = texture2D(tScene, sp + off).a; if (zs < vV * .75 || zc < vV * .75) zs = zc; gap += clamp((zs - vV) / soft, 0., 1.); off = vec2(-off.y, off.x) * 1.35; } gap *= .25; gap *= gap * (3. - 2. * gap);
+          float a = smoothstep(1., .1, d + (n - .5) * .9) * vK.z * gap * smoothstep(.5, min(soft, 14.), vV) * smoothstep(-.5, vK.x < .5 ? 7. : 1.5, vB);
           float s = max(dot(normalize(vP - cameraPosition), uSun), 0.); vec3 albedo = vK.x > 2.5 ? vec3(.30, .27, .26) : vK.x > 1.5 ? vec3(.62) : vec3(.95);
           vec3 c = albedo * (uSunColor * jadeSun(vP) * (.13 + .10 * n + .30 * pow(s, 6.)) + uFogCool * .8 + .01) * (vK.x > .5 && vK.x < 1.5 ? .62 : 1.);
           if (vK.x > 2.5) c += vec3(1.5, .30, .04) * exp(-vK.w * 15.) * (.35 + n) * mix(.35, 1.1, uNight);
-          gl_FragColor = vec4(jadeFog(c, cameraPosition, vP), a); }`,
+          gl_FragColor = vec4(jadeFog(c, cameraPosition, vP), a + (ij.x - .5) / 255.); }`,
     });
     const mesh = this.add(new THREE.Mesh(g, m), 3); mesh.frustumCulled = false;
   }
