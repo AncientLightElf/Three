@@ -330,7 +330,7 @@ const soil = (s: SurfaceSet) => layered(s, 'qy-soil', `
   S = surfTop(L_GRASS, vJadeW, tN, dist); S.col *= mix(vec3(.95, 1.30, .62), vec3(1.5, 1.6, .85), macro);
   ${MOSS} Surf M = surfTop(L_FOREST, vJadeW, tN, dist, 1.8); M.col = mossCol * (.6 + M.h * .9); S = surfMix(S, M, clamp(vColor.g * 1.1 + macro - .55, 0., 1.));
   if (vColor.r > .01) { Surf P = surfTop(L_PATH, vJadeW, tN, dist); P.col = mix(P.col * vec3(1., .92, .76), mossCol, smoothstep(.40, .62, macro + (1. - vColor.r) * .3) * .75); S = surfMix(S, P, vColor.r); }
-  float depth = ${(Y - 0.3).toFixed(2)} - vJadeW.y; float rk = max(vColor.b, smoothstep(.0, .4, depth)); if (rk > .01) { Surf R = surfTri(L_ROCK, vJadeW, tN, dist, 1.4); R.col *= mix(vec3(1.), vec3(1.3, 1.75, 1.6), smoothstep(0., .4, depth) * smoothstep(.8, .4, vColor.b)); S = surfMix(S, R, rk); }`);
+  float depth = ${(Y - 0.3).toFixed(2)} - vJadeW.y; float rk = max(vColor.b, smoothstep(.0, .4, depth)); if (rk > .01) { Surf R = surfTri(L_ROCK, vJadeW, tN, dist, 1.4); R.col *= mix(vec3(1.), vec3(1.3, 1.75, 1.6), smoothstep(0., .4, depth) * smoothstep(.8, .4, vColor.b)); R.col = mix(R.col, mix(mossCol, R.col * mix(vec3(.42, .37, .31), vec3(.95, .80, .60), macro), smoothstep(.2, 1.6, depth + macro * 2. - 1.)), smoothstep(.5, .9, vColor.b)); S = surfMix(S, R, rk); }`);
 const masonry = (s: SurfaceSet) => layered(s, 'qy-stone', `
   S = surfTri(L_ROCK, vJadeW, tN, dist, 2.6); S.col = vColor.rgb * clamp(dot(S.col, vec3(.333)) * 5.6, .6, 1.6); S.n = normalize(mix(tN, S.n, .75));
   ${MOSS} float ms = smoothstep(.36, .66, jFbm(vJadeW.xz * .9 + vJadeW.y * 1.3) + (1. - tN.y) * .32 - .06); S.col = mix(S.col, mossCol, ms * .85); S.rough = mix(S.rough, .95, ms);

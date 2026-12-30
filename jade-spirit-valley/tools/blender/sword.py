@@ -38,10 +38,10 @@ def field(x, y, z, C, seed, wall, fine):
     if a > 0:                                    # swept wings of the guard
         q = min(1., a / 30.); cy = -7. + 9. * q * q; ry = 6.8 * (1. - q) ** .8 + .1; rz = 17. * (1. - q) ** .75 + .1; wing = (1. - np.hypot((y - cy) / ry, (wz - CZ) / rz)) * ry
         if q < 1: guard = max(guard, min(wing, -.9 - y if a < 11 else 9.))
-    # hilt: bound grip, collar and pommel
-    hx, hz = x + (wx - x) * .35, z + (wz - z) * .35 - 34.5; r = np.hypot(hx, hz * 1.12); band = abs(((y - .22 * np.arctan2(hz, hx) * 5.2) / 5.2) % 1. - .5) * 2.
-    grip = min(5.6 + .9 * (1. - band ** 3) + 3.4 * np.exp(-max(y, 0.) / 2.6) - r, min(54. - y, y + 9.)) if y > -9 else -9.
-    pom = max(8.8 - np.sqrt(hx * hx + (hz * 1.25) ** 2 + ((y - 58.) * 1.15) ** 2), min(7.6 - r, 1.6 - abs(y - 50.)), (6. - abs(y - 66.)) * .45 - r * .8 + .6)
+    # hilt: flat bound grip, collar and a cut-gem pommel
+    hx, hz = x + (wx - x) * .3, z + (wz - z) * .3 - 34.5; r = np.hypot(hx, hz * 1.4); band = abs(((y - .30 * hx * np.sign(hz)) / 4.4) % 1. - .5) * 2.
+    grip = min(4.3 + .5 * np.cos((y - 17.) / 17. * np.pi) * -1. + .8 * (1. - band ** 4) + 3.2 * np.exp(-max(y, 0.) / 2.2) - r, min(37. - y, y + 9.)) if y > -9 else -9.
+    pom = max((1. - abs(hx) / 9.2 - abs(hz) / 5.2 - (abs(y - 42.5) / 8.6) ** 1.25) * 4.4, min(6.6 - r, 1.3 - abs(y - 35.)), 1.9 - np.sqrt(hx * hx + hz * hz + (y - 51.6) ** 2))
     hilt = max(grip, pom); d = max(-smin(-blade, -guard, 6.), hilt); rock = (.95 if y > -26 else .56) if d > hilt + .01 else .34; edge = min(1., .45 + max(0., d) / 5.)
     # beds and joints, softer than on natural pillars so that the sword stays readable
     b = y + (fbm(x / 24., 0., z / 24., seed + 9, 0, 2) - .5) * 9. + .12 * x; b = b / 6.2 + .9 * np.sin(b * .09); k0 = np.floor(b); f = b - k0; hard = h3(int(k0), 7, 7, seed); soft = h3(int(k0) + 1, 7, 7, seed); e = f * f * (3 - 2 * f); e = e * e * (3 - 2 * e); bed = hard + (soft - hard) * e
@@ -59,7 +59,7 @@ karst.field = field                               # grid() and shade() compile o
 
 
 def surface(l):
-    v = VOX * (1, 1.5, 2.3)[l]; X, Y, Z = np.arange(-68, 68, v), np.arange(-243, 74, v), np.arange(-34, 48, v); D = np.clip(karst.grid(X, Y, Z, np.zeros((1, 5)), 5, False), -3, 3).astype(np.float32)
+    v = VOX * (1, 1.5, 2.3)[l]; X, Y, Z = np.arange(-68, 68, v), np.arange(-243, 58, v), np.arange(-34, 48, v); D = np.clip(karst.grid(X, Y, Z, np.zeros((1, 5)), 5, False), -3, 3).astype(np.float32)
     if l: D = gaussian_filter(D, (0, .8, 1.)[l]) + (0, .1, .3)[l]
     for a in range(3): D[tuple([0, -1] if k == a else slice(None) for k in range(3))] = -1
     lab, _ = label(D > 0); big = np.argmax(np.bincount(lab.ravel())[1:]) + 1; D[(lab != big) & (D > 0)] = -.05

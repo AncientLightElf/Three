@@ -17,7 +17,7 @@ unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 hexc = lambda h: (A([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255.) ** 2.2
 LEVEL, DEEP = -.22, 1.35                              # water line and pond depth
 TREE, PAV, SEAT = (-17., 1.), (24.5, -14.5), (-10.3, 5.4)
-PATHS = [[(-4, 37), (-5, 29), (-7.5, 22), (-11.5, 16), (-14.5, 11), (-20, 9), (-24.5, 5), (-27, -3), (-25, -10), (-17, -13.5), (-7, -14.6), (2.6, -15)], [(15.6, -15), (17.4, -12.5), (17.6, -8.6), (20.2, -6.6), (23.4, -7.4), (24.5, -9.4)], [(-5, 29), (4, 31.5), (12, 31)], [(-7.5, 23), (-16, 26), (-22, 26)]]
+PATHS = [[(-10, 33), (-7, 27.5), (-7.5, 22), (-11.5, 16), (-14.5, 11), (-20, 9), (-24.5, 5), (-27, -3), (-25, -10), (-17, -13.5), (-7, -14.6), (2.6, -15)], [(15.6, -15), (17.4, -12.5), (17.6, -8.6), (20.2, -6.6), (23.4, -7.4), (24.5, -9.4)], [(-7, 27.5), (2, 25), (8, 27.5), (12, 31)], [(-7.5, 23), (-16, 26), (-22, 26)]]
 STAIR = 1
 
 
@@ -69,7 +69,7 @@ def ground():
     """r = trodden earth, g = moss, b = rock"""
     X, Z = np.meshgrid(np.arange(-48, 48.1, 1.), np.arange(-30, 44.1, 1.), indexing="ij"); H = height(X, Z); m, n = X.shape; q = rho(X, Z); keep = q < 1.045; idx = -np.ones((m, n), int); idx[keep] = np.arange(keep.sum())
     P = np.c_[X.ravel(), Z.ravel()]; road = np.max([ss(2.3, 1.2, t.query(P)[0]) for t in TREES], 0).reshape(m, n); gx, gz = np.gradient(H); slope = np.hypot(gx, gz); moss = ss(6, 1, pond(X, Z)) * .6 + ss(8, 2.5, np.hypot(X - TREE[0], Z - TREE[1])); V = np.stack([X, H, Z], -1)[keep]
-    a, b, c, d = idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]; ok = (a >= 0) & (b >= 0) & (c >= 0) & (d >= 0); F = np.concatenate([np.c_[a[ok], d[ok], c[ok]], np.c_[a[ok], c[ok], b[ok]]]); g = M(); g.add(V, F, np.stack([road, np.clip(moss, 0, 1), np.clip(ss(.7, 1.3, slope) + ss(.93, .97, q) * .6, 0, 1)], -1)[keep]); return g
+    a, b, c, d = idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]; ok = (a >= 0) & (b >= 0) & (c >= 0) & (d >= 0); F = np.concatenate([np.c_[a[ok], d[ok], c[ok]], np.c_[a[ok], c[ok], b[ok]]]); g = M(); g.add(V, F, np.stack([road, np.clip(moss, 0, 1), np.clip(ss(.7, 1.3, slope) + ss(.96, .99, q), 0, 1)], -1)[keep]); return g
 
 
 def slab(poly, y, t, bevel, tilt=0.):
@@ -199,7 +199,7 @@ def peak(seed, n=44):
 # --- placements: kind -> [x, y, z, yaw, scale] ---
 P = {}
 def put(k, x, z, s=1., yaw=None, dy=0., y=None): P.setdefault(k, []).append([round(float(v), 3) for v in (x, (float(height(x, z)) if y is None else y) + dy, z, r.random() * TAU if yaw is None else yaw, s)])
-def free(x, z, m=.4, path=1.9): return rho(x, z) < .955 and pond(x, z) > m and min(t.query([x, z])[0] for t in TREES) > path and np.hypot(x - PAV[0], z - PAV[1]) > 5.6 and np.hypot(x - SEAT[0], z - SEAT[1]) > 3.2 and np.hypot(x - SEAT[0] - .4, z - 1.4) > 2.6 and np.hypot(x, z - 41.5) > 8.5 and max(abs(x + 27), abs(z - 26) * 1.1) > 7.4 and np.hypot(x - 12, z - 31) > 3.4
+def free(x, z, m=.4, path=1.9): return rho(x, z) < .955 and pond(x, z) > m and min(t.query([x, z])[0] for t in TREES) > path and np.hypot(x - PAV[0], z - PAV[1]) > 5.6 and np.hypot(x - SEAT[0], z - SEAT[1]) > 3.2 and np.hypot(x - SEAT[0] - .4, z - 1.4) > 2.6 and np.hypot(x, z - 34.5) > 8 and max(abs(x + 27), abs(z - 26) * 1.1) > 7.4 and np.hypot(x - 12, z - 31) > 3.4
 
 
 def place():
@@ -212,16 +212,16 @@ def place():
     for i in range(46): put("bamboo", -36.5 + r.normal(0, 2.6), r.uniform(-11, 21), r.uniform(.85, 1.25))
     for x, z, s in ((-17.5, 19.5, 1.05), (-19.2, 21.0, 1.1), (-18.6, 18.0, .95), (-21, 18.6, 1.1), (-29.5, 13, 1), (-30, 10.8, 1.1), (-31, -1.5, 1.1), (-30.5, -6, 1)): put("bamboo", x, z, s)
     P["bamboo"] = [p for p in P["bamboo"] if rho(p[0], p[2]) < .95 and TREES[0].query([p[0], p[2]])[0] > 2.2]
-    for x, z, s, a in ((-10.4, 18.2, 1.25, .3), (-18.2, 12.0, 1., 1), (-22.0, 2.0, 1., 2), (-29.0, -8.0, .95, 1), (-13, -11.4, 1., 0), (-1.0, -12.5, 1.05, 0), (3.6, -11.2, 1., .2), (16.2, -10.6, 1.05, .2), (20.5, -4.4, .9, .5), (-8.5, 31, 1.1, 0), (8.2, 33.6, 1., 0), (15.8, 33.6, 1., 0), (-17.5, 28.5, 1, 1)): put("lantern", x, z, s, a, -.04)
-    put("bridge", 9.1, -15., 1., 0., 0., .02); put("pavilion", *PAV, 1., 0., -.02); put("house", -27.5, 26., .86, 1.35, .02); put("stele", 3.2, 28.2, 1., .1, -.05); put("table", -11.5, 28., 1., .3)
-    for x, z, a in ((14.5, 26.5, .2), (16.4, 25.2, -.1), (18.0, 27.2, .15), (-1.6, 33.6, -.2), (20.2, 25.8, .1), (12.6, 24.6, -.18)): put("sword", x, z, r.uniform(.9, 1.25), r.uniform(-.5, .5), -.05)
+    for x, z, s, a in ((-10.4, 18.2, 1.25, .3), (-18.2, 12.0, 1., 1), (-22.0, 2.0, 1., 2), (-29.0, -8.0, .95, 1), (-13, -11.4, 1., 0), (-1.0, -12.5, 1.05, 0), (3.6, -11.2, 1., .2), (16.2, -10.6, 1.05, .2), (20.5, -4.4, .9, .5), (-10.4, 28.2, 1.1, 0), (8.2, 33.6, 1., 0), (15.8, 33.6, 1., 0), (-17.5, 28.5, 1, 1)): put("lantern", x, z, s, a, -.04)
+    put("bridge", 9.1, -15., 1., 0., 0., .02); put("pavilion", *PAV, 1., 0., -.02); put("house", -27.5, 26., .86, 1.35, .02); put("stele", -.6, 27.6, 1., np.pi + .12, -.05); put("table", -14, 30.5, 1., .3)
+    for x, z, a in ((14.5, 26.5, .2), (16.4, 25.2, -.1), (18.0, 27.2, .15), (6.4, 22.4, -.2), (20.2, 25.8, .1), (12.6, 24.6, -.18)): put("sword", x, z, r.uniform(.9, 1.25), r.uniform(-.5, .5), -.05)
     for x, z, s in ((16.6, 13.4, 1.9), (19.4, 10.8, 1.3), (1.8, 18.0, .85), (4.2, 18.4, 1.15), (6.8, 18.6, .9), (-2.8, 17.0, .6), (14.2, 16.4, 1.1), (21.6, 1.4, 1.5), (22.6, 4.2, .9), (-7.2, -6.2, 1.1), (-5.0, -8.8, .8), (-9.0, -3.4, .9), (17.8, -16.8, 1.2), (19.0, -18.2, .9), (28.6, -20, 2.), (31.6, -13.6, 1.8), (30.2, -6.6, 1.6), (18.6, -14.2, 1.3), (20.6, -11.6, 1.2), (13.6, -11.2, .8), (4.2, -10.2, .7), (-13.6, 6.8, .75), (-20.6, 6.0, .9), (26, -22, 1.6), (22.2, -21.4, 1.5)): put("rock", x, z, s, None, .12 * s)
     for i in range(64):                                                    # broken rim
         a = i / 64 * TAU; q = .955 + r.normal(0, .012); x, z = np.sign(np.cos(a)) * abs(np.cos(a)) ** (2 / EXP) * AX * q, CZ + np.sign(np.sin(a)) * abs(np.sin(a)) ** (2 / EXP) * AZ * q
-        if pond(x, z) > 1.5 and np.hypot(x, z - 41.5) > 9: put("rock", x, z, r.uniform(.6, 1.7), None, .1)
+        if pond(x, z) > 1.5 and np.hypot(x, z - 34.5) > 9: put("rock", x, z, r.uniform(.6, 1.7), None, .1)
     for i in range(34):                                                    # scree and shrubs hide the foot of the hilt
-        a = -np.pi + i / 34 * TAU; q = 9.6 + r.normal(0, .5); x, z = np.cos(a) * q, 41.5 + np.sin(a) * q
-        if rho(x, z) < .955 and min(t.query([x, z])[0] for t in TREES) > 1.6 and np.hypot(x - 12, z - 31) > 3.6: put("rock" if i % 3 else "shrub", x, z, r.uniform(.9, 2.) if i % 3 else 1.7, None, .1)
+        a = -np.pi + i / 34 * TAU; q = r.normal(0, .4); x, z = np.cos(a) * (8.2 + q), 34.5 + np.sin(a) * (6.6 + q)
+        if rho(x, z) < .955 and min(t.query([x, z])[0] for t in TREES) > 1.6 and np.hypot(x - 12, z - 31) > 3.6 and np.hypot(x + .6, z - 27.) > 3.4: put("rock" if i % 3 else "shrub", x, z, r.uniform(.9, 2.) if i % 3 else 1.7, None, .1)
     n = {"lily": 34, "azalea": 60, "hosta": 40, "reed": 36, "shrub": 80}
     for k, c in n.items():
         while c > 0:
