@@ -13,6 +13,7 @@ import { Cave } from './world/cave';
 import { Colliders } from './world/colliders';
 import { Effects } from './world/effects';
 import { Grass } from './world/grass';
+import { Litter } from './world/litter';
 import { Heightfield } from './world/heightfield';
 import { Landmarks } from './world/landmarks';
 import { LampPool } from './world/lights';
@@ -55,7 +56,7 @@ async function boot() {
     const cave = new Cave(scene, hf, surf, assets, colliders), forest = new Forest(scene, hf, q, marks.blocked);
     await forest.build(assets, atlas, leaf, colliders, renderer);
     const updateStones = await stones(scene, hf, assets, surf, leaf, colliders, marks, q);
-    const grass = new Grass(scene, hf, surf, atlas, q), day = new DayCycle(renderer, scene, hf.layout, q.shadowRadius, q.shadowSize), water = new Water(scene, hf, pipe, q.ssr);
+    const grass = new Grass(scene, hf, surf, atlas, q), litter = new Litter(scene, hf, q.litter), day = new DayCycle(renderer, scene, hf.layout, q.shadowRadius, q.shadowSize), water = new Water(scene, hf, pipe, q.ssr);
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);
     new Ambience(scene, hf, q.tier !== 'low');
     const sound = new Soundscape(hf);
@@ -111,7 +112,7 @@ async function boot() {
       G.uPlayer.value.copy(player.p);
       day.update(dt, _f.copy(player.p).addScaledVector(camera.getWorldDirection(_g).setY(0), q.shadowRadius * 0.45), rate);
       day.dome.position.copy(c);
-      terrain.update(c); forest.update(camera); grass.update(c); updateStones(c); marks.update(time, c, q.lod); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
+      terrain.update(c); forest.update(camera); grass.update(c); litter.update(c); updateStones(c); marks.update(time, c, q.lod); fx.update(time, dt); lamps.update(dt, time, free ? c : player.p);
       water.update(camera, scene.environment, scene.environmentIntensity);
       sound.update(dt, player.p, orbit.yaw, day.hours, time, player.motion);
       pipe.exposure = day.exposure * (1 + 0.55 * caveK(c));

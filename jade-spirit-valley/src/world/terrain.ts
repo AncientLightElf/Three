@@ -106,20 +106,29 @@ export class Terrain {
           float macro = jFbm(vJadeW.xz * .021), micro = jFbm(vJadeW.xz * .34);
           float steep = 1. - tN.y;
           float wood = smoothstep(.15, .6, tM.b); float wRock = smoothstep(.20, .34, steep + (macro - .5) * .16 + (micro - .5) * .08 - wood * .13);
-          float wPath = smoothstep(.25, .7, tM.r + (micro - .5) * .5) * (1. - wRock);
+          float fine = jNoise(vJadeW.xz * 2.7) * .6 + jNoise(vJadeW.xz * 7.3) * .4;
+          float wPath = smoothstep(.36, .60, tM.r + (micro - .5) * .55 + (fine - .5) * .34) * (1. - wRock), verge = smoothstep(.04, .34, tM.r) * (1. - wPath);
           float wWet = smoothstep(.30, .75, tM.g + (micro - .5) * .35) * (1. - wRock);
           float wFor = forestShare(tM.b, macro) * (1. - wRock) * (1. - wPath) * (1. - wWet);
+          surfInit(vJadeW);
           Surf S = surfTop(L_GRASS, vJadeW, tN, dist);
           S.col = grassGround(S.col, macro);
-          Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = forestGround(F.col, S.col, .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
-          S = surfMix(S, F, wFor);
-          S = surfMix(S, surfTop(L_GRAVEL, vJadeW, tN, dist), wWet);
+          if (wFor > .01) { Surf F = surfTop(L_FOREST, vJadeW, tN, dist); F.col = forestGround(F.col, S.col, .38 + .30 * smoothstep(.4, .65, micro) + .2 * smoothstep(40., 160., dist));
+          S = surfMix(S, F, wFor); }
+          // worn patches: bare earth ringed by small stones, more of them beside paths
+          float bare = smoothstep(.55, .70, jFbm(vJadeW.xz * .24 + 40.) + (fine - .5) * .16 + verge * .16 - wFor * .05) * (1. - wRock) * (1. - smoothstep(140., 260., dist));
+          if (bare > .01) { Surf E = surfTop(L_SOIL, vJadeW, tN, dist); E.col = mix(vec3(dot(E.col, vec3(.3, .5, .2))), E.col, .55) * vec3(1.12, 1.10, .92) + vec3(.022, .021, .012); if (dist < 60.) { Surf P = surfTop(L_GRAVEL, vJadeW, tN, dist, 1.7); P.col *= vec3(.80, .77, .70); E = surfMix(E, P, smoothstep(.50, .76, fine + verge * .18) * .8); } S = surfMix(S, E, bare * mix(.82, .5, smoothstep(30., 110., dist))); }
+          if (wWet > .01) S = surfMix(S, surfTop(L_GRAVEL, vJadeW, tN, dist), wWet);
           vec4 zone = texture2D(uFlowTex, muv);
-          S = surfMix(S, surfTop(L_PATH, vJadeW, tN, dist), wPath * (1. - zone.a));
-          if (zone.a > .01) S = surfMix(S, surfTop(L_COBBLE, vJadeW, tN, dist), wPath * zone.a);
+          // close-up relief: the same layer again at blade and crumb size
+          if (dist < 16.) { float k = 1. - smoothstep(5., 16., dist); Surf D = surfTop(wFor > .5 ? L_FOREST : bare > .5 ? L_SOIL : L_GRASS, vJadeW, tN, dist, 3.1); S.n = normalize(S.n + (D.n - tN) * .85 * k); S.col *= mix(1., clamp(.42 + D.h * 1.15, .5, 1.5), .75 * k); S.ao *= mix(1., D.ao, .6 * k); }
+          // soil drinks water near rivers and lakes
+          float soak = smoothstep(.03, .45, tM.g + (micro - .5) * .12) * (1. - wRock); S.col *= mix(1., .58, soak); S.rough *= mix(1., .62, soak);
+          if (wPath * (1. - zone.a) > .01) S = surfMix(S, surfTop(L_PATH, vJadeW, tN, dist), wPath * (1. - zone.a));
+          if (wPath * zone.a > .01) S = surfMix(S, surfTop(L_COBBLE, vJadeW, tN, dist), wPath * zone.a);
           if (wRock > .01) {
-            Surf R = surfTri(L_ROCK, vJadeW, tN, dist);
-            if (dist < 26.) { Surf D = surfTri(L_ROCK, vJadeW * 4.3, tN, dist * 4.3); float dk = 1. - smoothstep(9., 26., dist); R.col *= mix(1., clamp(dot(D.col, vec3(.333)) * 4.2, .45, 1.6), dk * .8); R.n = normalize(R.n + (D.n - tN) * .75 * dk); }
+            Surf R = surfTri(L_ROCK, vJadeW, tN, dist, 1.);
+            if (dist < 26.) { Surf D = surfTri(L_ROCK, vJadeW, tN, dist, 4.3); float dk = 1. - smoothstep(9., 26., dist); R.col *= mix(1., clamp(dot(D.col, vec3(.333)) * 4.2, .45, 1.6), dk * .8); R.n = normalize(R.n + (D.n - tN) * .75 * dk); }
             float mossy = smoothstep(.45, .8, tN.y + (macro - .5) * .9) * .75;
             R.col = mix(R.col, R.col * vec3(.50, .66, .30) * 1.25, mossy);
             // granite wall: warm freshly broken faces, dark water streaks, mineral bands, plants on ledges
@@ -138,15 +147,17 @@ export class Terrain {
           S.col = mix(S.col, S.col * vec3(.34, .31, .30) + vec3(.012, .008, .006), ash);
           // beach and sea floor
           float shore = smoothstep(4.6, 2.2, vJadeW.y - uSea + (macro - .5) * 2.4) * step(tM.g, .6) * (1. - smoothstep(.12, .3, steep)) * (1. - wPath * zone.a);
-          S = surfMix(S, surfTop(L_SAND, vJadeW, tN, dist), shore);
+          if (shore > .01) S = surfMix(S, surfTop(L_SAND, vJadeW, tN, dist), shore);
           float damp = shore * smoothstep(.85, .1, vJadeW.y - uSea + .25 * sin(uTime * .55 + vJadeW.x * .05));
           S.col *= mix(1., .58, damp); S.rough = mix(S.rough, .22, damp);
           // ploughed beds
+          float afar = smoothstep(55., 150., dist);
+          if (tilled > .01) {
           Surf T = surfTop(L_SOIL, vJadeW, tN, dist);
           float furrow = sin(vJadeW.z * 6.9); T.n = normalize(T.n + vec3(0., 0., cos(vJadeW.z * 6.9) * .5 * (1. - smoothstep(30., 90., dist)))); T.ao *= .72 + .28 * furrow; 
-          float afar = smoothstep(55., 150., dist), plot = jHash(floor(vJadeW.xz / vec2(24., 19.)));
+          float plot = jHash(floor(vJadeW.xz / vec2(24., 19.)));
           T.col = mix(T.col, plot > .62 ? vec3(.10, .17, .05) : plot > .22 ? vec3(.36, .27, .09) : vec3(.13, .19, .05), afar * .72);
-          S = surfMix(S, T, tilled);
+          S = surfMix(S, T, tilled); }
           // flooded paddies and irrigation canals: mud under a thin sheet of water
           float flood = paddy * (1. - wPath);
           float fl = mix(.35, 2.4, canal);
@@ -157,7 +168,7 @@ export class Terrain {
           S.n = normalize(mix(S.n, vec3(0., 1., 0.) + rip * mix(.02, .12, canal), flood));
           S.ao = mix(S.ao, 1., flood);
           float crop = flood * (1. - canal) * afar * .7; S.col = mix(S.col, vec3(.10, .185, .045), crop); S.rough = mix(S.rough, .8, crop);
-          S.rough *= mix(1., .55, wWet); S.col *= mix(1., .62, wWet);
+          S.rough *= mix(1., .75, wWet); S.col *= mix(1., .86, wWet);
           diffuseColor.rgb = S.col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(S.n, 0.)).xyz); vec3 nonPerturbedNormal = normal;')

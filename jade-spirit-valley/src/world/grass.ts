@@ -62,7 +62,7 @@ export class Grass {
           if (kindG < .16 + .44 * tall) { cell = 9.; hgt = mix(.26, .40, aOff.w); wid = .30; }
           if (kindG > .97 - .15 * tall) { cell = 15.; hgt = mix(.42, .58, aOff.w); wid = .27; }
           if (fl > .70 && kindG > .60 && kindG < .72) { cell = jNoise(gp * .04) > .5 ? 10. : 11.; hgt = .42; wid = .28; }
-          float dens = (1. - smoothstep(.16, .50, mk.r + (jNoise(gp * 1.7) - .5) * .30)) * smoothstep(.60, .74, tn.y) * (1. - smoothstep(.3, .7, mk.g)) * smoothstep(3.2, 6.5, gy) * (1. - smoothstep(.1, .5, zn.b)) * (1. - .38 * mk.b) * (1. - .75 * zn.a);
+          float dens = (1. - smoothstep(.22, .56, mk.r + (jNoise(gp * 1.7) - .5) * .34)) * smoothstep(.60, .74, tn.y) * (1. - smoothstep(.3, .7, mk.g)) * smoothstep(3.2, 6.5, gy) * (1. - smoothstep(.1, .5, zn.b)) * (1. - .38 * mk.b) * (1. - .72 * smoothstep(.58, .70, jFbm(gp * .24 + 40.))) * (1. - .75 * zn.a);
           if (mk.g > .28 && mk.g < .75 && gy > 4. && aOff.z > .62 && jNoise(gp * .09 + 70.) > .60) { cell = 15.; hgt = .95; wid = .42; dens = 1.; }
           if (rice > .5) { cell = 12.; hgt = .78; wid = .36; dens = 1.; }
           if (field > .5) { dens = 1.; if (plot > .62) { cell = 14.; hgt = .30; wid = .34; dens = step(.45, aOff.z); } else if (plot > .22) { cell = 13.; hgt = .95; wid = .42; } else { cell = 8.; hgt = .30; } }

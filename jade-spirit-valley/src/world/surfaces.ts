@@ -48,26 +48,37 @@ export async function loadSurfaces(base: string, load: (url: string) => Promise<
     ${NAMES.map((n, i) => `#define L_${n.toUpperCase()} ${i}`).join('\n')}
     const float surfScale[${NAMES.length}] = float[](${scales.join(',')});
     struct Surf { vec3 col; float h; vec3 n; float rough; float ao; };
-    void surfTap(int l, vec2 uv, float far, out vec4 c, out vec4 n){
-      vec3 a = vec3(uv, float(l)), b = vec3(uv.yx * .237 + .31, float(l));
-      float soft = far * (l == L_ROCK ? 2.6 : 1.1); // calmer texture in the distance
-      c = mix(texture(uSurfCol, a, soft), texture(uSurfCol, b, soft), mix(.28, .72, far));
-      n = mix(texture(uSurfNra, a, soft), texture(uSurfNra, b, soft), mix(.2, .72, far));
+    /** two sharp samples picked by a slow noise index, each with its own offset and rotation: no visible repeats, no averaging blur */
+    struct Tap { vec2 oa, ob; mat2 ra, rb; float t; };
+    Tap surfK; vec3 surfDx, surfDy; // one cell lookup and one set of derivatives per fragment
+    void surfInit(vec3 p){
+      vec2 u = p.xz * .30 + p.y * .11; float l = (jNoise(u * .21) * .62 + jNoise(u * .67 + 11.) * .38) * 9., i = floor(l); vec2 a = vec2(i, i + 1.) * 2.4;
+      surfK = Tap(fract(sin(vec2(3., 7.) * (i + 1.)) * 43.7), fract(sin(vec2(3., 7.) * (i + 2.)) * 43.7), mat2(cos(a.x), sin(a.x), -sin(a.x), cos(a.x)), mat2(cos(a.y), sin(a.y), -sin(a.y), cos(a.y)), smoothstep(.30, .70, l - i));
+      surfDx = dFdx(p); surfDy = dFdy(p);
     }
-    Surf surfTop(int l, vec3 p, vec3 N, float dist){
-      vec4 c, n; surfTap(l, p.xz * surfScale[l], smoothstep(12., 70., dist), c, n);
-      vec2 t = (n.xy * 2. - 1.) * mix(1.15, .6, smoothstep(20., 200., dist));
+    void surfTap(int l, Tap k, vec2 uv, vec2 dx, vec2 dy, out vec4 c, out vec4 n){
+      c = n = vec4(0.);
+      if (k.t < 1.) { vec3 q = vec3(k.ra * uv + k.oa, float(l)); vec2 x = k.ra * dx, y = k.ra * dy; c = textureGrad(uSurfCol, q, x, y); n = textureGrad(uSurfNra, q, x, y); n.xy = (n.xy * 2. - 1.) * k.ra; }
+      if (k.t > 0.) { vec3 q = vec3(k.rb * uv + k.ob, float(l)); vec2 x = k.rb * dx, y = k.rb * dy; vec4 cb = textureGrad(uSurfCol, q, x, y), nb = textureGrad(uSurfNra, q, x, y); nb.xy = (nb.xy * 2. - 1.) * k.rb;
+        float t = k.t < 1. ? clamp(k.t + (cb.a - c.a) * .8 * k.t * (1. - k.t) * 4., 0., 1.) : 1.; c = mix(c, cb, t); n = mix(n, nb, t); }
+    }
+    /** z is a zoom factor on top of the layer's own scale */
+    Surf surfTop(int l, vec3 p, vec3 N, float dist, float z){
+      float s = surfScale[l] * z, soft = s * exp2(smoothstep(20., 90., dist) * 1.1); vec4 c, n;
+      surfTap(l, surfK, p.xz * s, surfDx.xz * soft, surfDy.xz * soft, c, n);
+      vec2 t = n.xy * mix(1.35, .6, smoothstep(20., 200., dist));
       return Surf(c.rgb, c.a, normalize(vec3(N.x + t.x, N.y, N.z - t.y)), n.z, n.w);
     }
-    Surf surfTri(int l, vec3 p, vec3 N, float dist){
-      vec3 w = pow(abs(N), vec3(5.)); w /= w.x + w.y + w.z;
-      float s = surfScale[l], far = smoothstep(25., 220., dist);
-      vec4 cx, cy, cz, nx, ny, nz;
-      surfTap(l, p.zy * s, far, cx, nx); surfTap(l, p.xz * s, far, cy, ny); surfTap(l, p.xy * s, far, cz, nz);
-      vec2 tx = nx.xy * 2. - 1., ty = ny.xy * 2. - 1., tz = nz.xy * 2. - 1.;
-      vec3 d = w.x * vec3(0., tx.y, tx.x) + w.y * vec3(ty.x, 0., -ty.y) + w.z * vec3(tz.x, tz.y, 0.);
-      vec4 c = cx * w.x + cy * w.y + cz * w.z, n = nx * w.x + ny * w.y + nz * w.z;
-      return Surf(c.rgb, c.a, normalize(N + d * 1.35), n.z, n.w);
+    Surf surfTop(int l, vec3 p, vec3 N, float dist){ return surfTop(l, p, N, dist, 1.); }
+    Surf surfTri(int l, vec3 p, vec3 N, float dist, float z){
+      vec3 w = pow(abs(N), vec3(6.)); w /= w.x + w.y + w.z; w = max(w - .12, 0.); w /= w.x + w.y + w.z;
+      float s = surfScale[l] * z, soft = s * exp2(smoothstep(25., 220., dist) * 2.2); vec3 q = p * s, dx = surfDx * soft, dy = surfDy * soft;
+      Tap k = surfK; k.ra = mat2(1.); k.rb = mat2(1.);
+      vec4 c = vec4(0.), n = vec4(0.), a, b; vec3 d = vec3(0.);
+      if (w.x > 0.) { surfTap(l, k, q.zy, dx.zy, dy.zy, a, b); c += a * w.x; n += b * w.x; d += w.x * vec3(0., b.y, b.x); }
+      if (w.y > 0.) { surfTap(l, k, q.xz, dx.xz, dy.xz, a, b); c += a * w.y; n += b * w.y; d += w.y * vec3(b.x, 0., -b.y); }
+      if (w.z > 0.) { surfTap(l, k, q.xy, dx.xy, dy.xy, a, b); c += a * w.z; n += b * w.z; d += w.z * vec3(b.x, b.y, 0.); }
+      return Surf(c.rgb, c.a, normalize(N + d * 1.45), n.z, n.w);
     }
     Surf surfMix(Surf a, Surf b, float t){
       float k = smoothstep(0., 1., clamp(t * 1.9 - .45 + (b.h - a.h) * .8 * (1. - abs(t * 2. - 1.)), 0., 1.));
@@ -97,12 +108,11 @@ export function rockMaterial(s: SurfaceSet, o: RockOptions = {}) {
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 tN = normalize(vWN) * (gl_FrontFacing ? 1. : -1.);
         float dist = length(vJadeW - cameraPosition);
-        Surf S = surfTri(L_ROCK, vJadeW * ${(o.scale ?? 1).toFixed(3)}, tN, dist);
+        surfInit(vJadeW); Surf S = surfTri(L_ROCK, vJadeW, tN, dist, ${(o.scale ?? 1).toFixed(3)});
         float macro = jFbm(vJadeW.xz * .05 + vJadeW.y * .03);
         S.col *= uTint * (.78 + .44 * macro);
         float m = smoothstep(.35, .75, S.n.y * .7 + tN.y * .45 + (macro - .5) * .9 - ${(1 - (o.moss ?? 0.6)).toFixed(3)} * .8);
-        Surf M = surfTop(L_FOREST, vJadeW * 1.6, tN, dist); M.col *= vec3(.62, .84, .42);
-        S = surfMix(S, M, m * step(.001, ${(o.moss ?? 0.6).toFixed(3)}));
+        m *= step(.001, ${(o.moss ?? 0.6).toFixed(3)}); if (m > .01) { Surf M = surfTop(L_FOREST, vJadeW, tN, dist, 1.6); M.col *= vec3(.62, .84, .42); S = surfMix(S, M, m); }
         S.rough *= ${(1 - 0.5 * (o.wet ?? 0)).toFixed(3)}; S.col *= ${(1 - 0.35 * (o.wet ?? 0)).toFixed(3)};
         diffuseColor.rgb = S.col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
