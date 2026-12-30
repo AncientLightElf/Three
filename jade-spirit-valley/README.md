@@ -80,6 +80,10 @@ Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; b
 
 **Menyambung ke map benua berikutnya:** jalan benua keluar di tepi barat pada (-1012, -470). Tinggi terrain di tepi bisa dibaca dari baris/kolom terluar `height.bin` (uint16, 1024², rentang `hmin`–`hmax`) agar kedua map menyambung tanpa celah. `src/world/backdrop.ts` menggambar daratan sementara di luar batas dan dilepas saat map tetangga tersedia.
 
+## GitHub Pages
+
+Setiap push ke `main` menguji, mem-build, dan men-deploy lewat `.github/workflows/pages.yml` ke https://ancientlightelf.github.io/Three/. Syaratnya **Settings → Pages → Source: GitHub Actions**.
+
 ## Tes
 
 ```bash

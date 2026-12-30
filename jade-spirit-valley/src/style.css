@@ -41,3 +41,6 @@ body:not(.playing) :is(#minimap, #clock, #place, #touch) { visibility: hidden; }
 #touch svg { width: 54%; fill: none; stroke: #f3ecd8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .touch #intro dl { display: none; }
 @media (max-width: 700px), (max-height: 480px) { #minimap { width: 118px; height: 118px; } #clock { top: calc(max(16px, env(safe-area-inset-top)) + 124px); right: calc(max(16px, env(safe-area-inset-right)) + 59px); } }
+
+#intro small { max-width: 44rem; margin-top: 1rem; font-size: .72rem; opacity: .65; }
+#intro small a { color: inherit; }
