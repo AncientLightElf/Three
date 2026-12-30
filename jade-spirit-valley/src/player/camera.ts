@@ -1,0 +1,36 @@
+import * as THREE from 'three';
+import type { Input } from '../core/input';
+import type { Colliders } from '../world/colliders';
+
+/** Third-person orbit with shoulder offset, obstacle avoidance and a mild sprint FOV. */
+export class OrbitCamera {
+  yaw = 0;
+  pitch = -0.12;
+  dist = 4.6;
+  private cur = 4.6;
+  private focus = new THREE.Vector3();
+
+  constructor(readonly cam: THREE.PerspectiveCamera, private c: Colliders) {}
+
+  snap(eye: THREE.Vector3) { this.focus.copy(eye); this.cur = this.dist; }
+
+  update(dt: number, input: Input, eye: THREE.Vector3, speed: number) {
+    const l = input.takeLook(), z = input.takeZoom();
+    this.yaw -= l.x; this.pitch = THREE.MathUtils.clamp(this.pitch - l.y, -1.25, 0.95);
+    this.dist = THREE.MathUtils.clamp(this.dist * 1.12 ** z, 1.6, 11);
+    const k = 1 - Math.exp(-dt * 16);
+    this.focus.x += (eye.x - this.focus.x) * k; this.focus.z += (eye.z - this.focus.z) * k; this.focus.y += (eye.y - this.focus.y) * (1 - Math.exp(-dt * 10));
+    if (this.focus.distanceToSquared(eye) > 9) this.focus.copy(eye);
+    const cp = Math.cos(this.pitch);
+    _d.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp);
+    _o.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(0.32 * Math.min(1, this.dist / 4)).add(this.focus);
+    const free = Math.max(0.6, this.c.sight(_o, _d, this.dist + 0.3) - 0.3);
+    this.cur = free < this.cur ? free : this.cur + (free - this.cur) * (1 - Math.exp(-dt * 4));
+    const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.hf.water(p.x, p.z), g = this.c.ground(p);
+    p.y = Math.max(p.y, g + 0.25, w > -99 ? w + 0.28 : -1e9);
+    this.cam.lookAt(_o);
+    const fov = 56 + 7 * THREE.MathUtils.smoothstep(speed, 3.4, 6.6) + (this.cam.aspect < 1 ? 14 : 0);
+    if (Math.abs(this.cam.fov - fov) > 0.02) { this.cam.fov += (fov - this.cam.fov) * (1 - Math.exp(-dt * 5)); this.cam.updateProjectionMatrix(); }
+  }
+}
+const _d = new THREE.Vector3(), _o = new THREE.Vector3();
