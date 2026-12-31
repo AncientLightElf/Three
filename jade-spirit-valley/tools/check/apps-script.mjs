@@ -30,5 +30,5 @@ export function appsScript() {
   vm.runInContext(readFileSync(new URL('../../server/Code.gs', import.meta.url), 'utf8'), context);
   context.setup();
   const post = (body) => JSON.parse(context.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text);
-  return { rows, context, post };
+  return { rows, props, context, post };
 }

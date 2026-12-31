@@ -6,8 +6,8 @@ export interface State { x: number; y: number; z: number; yaw: number; hero: str
 /** kept on the device, one set per player */
 export type Own = Pick<State, 'hero' | 'items' | 'journey'>;
 export interface Stats { title: string; lv: number; exp: number; gold: number; point: number }
-export interface Profile { stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; unlocked: string[]; equip: string[] }
-interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State }
+export interface Profile { /** the hero this account is bound to; servers before heroes do not tell */ hero?: string; stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; unlocked: string[]; equip: string[] }
+interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State; /** a hero chosen on this device that the server has not confirmed yet */ pick?: string }
 type Reply = { error?: string; token?: string; player?: Profile };
 
 export interface Details { uname: string; password: string; email?: string; birthday?: string }
@@ -23,7 +23,6 @@ async function derive(uname: string, password: string) {
   return btoa(String.fromCharCode(...new Uint8Array(bits))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
-const shared = ({ x, y, z, yaw, maps }: State) => ({ x, y, z, yaw, maps });
 
 /** Account of the player. The game works the same without one, and without a connection. */
 export class Account {
@@ -35,6 +34,12 @@ export class Account {
   ice: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
   private due = EVERY;
   private sent = '';
+
+  /** one account, one hero: undefined until the first choice. What the server knows counts more than this device. */
+  get hero(): string | undefined { try { return this.kept?.pick || this.profile?.hero || localStorage.getItem(this.oath) || undefined; } catch { return; } }
+  choose(hero: string) { try { localStorage.setItem(this.oath, hero); } catch { /* lasts as long as the page, or until the server has it */ } if (this.kept) this.keep({ ...this.kept, pick: hero }); }
+  private get oath() { return `hero ${this.name?.toLowerCase() ?? ''}`; }
+  private shared({ x, y, z, yaw, maps }: State) { return { x, y, z, yaw, maps, hero: this.kept?.pick ?? (this.profile && !this.profile.hero ? this.hero : undefined) }; }
 
   get available() { return this.api !== ''; }
   /** undefined when signed out */
@@ -80,14 +85,18 @@ export class Account {
     this.keep({ ...this.kept, unsent: state });
     if (!this.available) return;
     try {
-      const r = await this.ask({ do: 'save', token: this.kept.token, state: shared(state) });
+      const sent = this.shared(state), r = await this.ask({ do: 'save', token: this.kept.token, state: sent });
       if (r.error === 'signed_out') this.signOut();
-      else if (!r.error) { this.sent = body; if (this.kept && JSON.stringify(this.kept.unsent) === body) this.keep({ ...this.kept, unsent: undefined }); }
+      else if (!r.error) {
+        this.sent = body;
+        if (sent.hero && this.kept?.pick === sent.hero) { if (this.profile) this.profile.hero = sent.hero; this.keep({ ...this.kept, pick: undefined }); }
+        if (this.kept && JSON.stringify(this.kept.unsent) === body) this.keep({ ...this.kept, unsent: undefined });
+      }
     } catch { /* offline: sent with the next save or the next visit */ }
   }
 
   private async load() {
-    const { token, unsent } = this.kept!, r = await this.ask({ do: 'load', token, state: unsent && shared(unsent) });
+    const { token, unsent } = this.kept!, r = await this.ask({ do: 'load', token, state: unsent && this.shared(unsent) });
     if (r.error === 'signed_out') this.signOut();
     else if (r.player) { this.profile = r.player; this.keep({ token, name: r.player.name }); this.onChange?.(); }
   }

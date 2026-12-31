@@ -23,12 +23,12 @@ export const inosuke: Kit = {
       [0.2, (s) => { s.mark('ring', [0, 0, 0], { size: 1.8, life: 0.45, color: EMBER }); dust(s, 0, 10); }], [0.4, (s) => s.mark('claws', [0, 1.6, 0], { size: 1.7, life: 0.45, color: STEEL })], [0.6, (s) => s.mark('claws', [0, 1.7, 0.1], { size: 1.7, life: 0.45, color: EMBER, tilt: [0, 80] })],
       [0.86, (s) => { s.shake(0.9); s.mark('crack', [0, 0, 0.8], { size: 4.2, life: 2.6, color: EMBER }); s.mark('ring', [0, 0, 0.8], { size: 5, life: 0.8, color: BLOOD }); s.mark('flash', [0, 0.3, 0.9], { size: 2, life: 0.35, color: EMBER }); dust(s, 0.8, 22, 5); sparks(s, [0, 0.2, 0.8], 34); s.burst('petal', [0, 0.2, 0.8], { n: 14, size: 0.07, life: 1.3, color: EARTH, speed: 5, up: 1.5, gravity: -9 }); }]] },
   ],
-  art: { label: 'Wild Rampage', clip: 'form', swing: [0.5, 0.7, 0.9, 1.1, 1.3, 1.8, 2.1, 2.4], cues: [
+  arts: [{ label: 'Wild Rampage', clip: 'form', swing: [0.5, 0.7, 0.9, 1.1, 1.3, 1.8, 2.1, 2.4], cues: [
     [0.3, (s) => { s.mark('ring', [0, 0, 0], { size: 2.4, life: 0.6, color: BLOOD }); dust(s, 0, 10); }],
     ...[0.5, 0.7, 0.9, 1.1].map((t, i): Cue => [t, (s) => { s.mark('claws', [0, 1.1 + (i % 2) * 0.15, 0.45], { size: 1.5 + i * 0.1, life: 0.38, color: i % 2 ? STEEL : EMBER, dir: i % 2 ? 1 : -1, tilt: [i > 1 ? -12 : 14, i % 2 ? -46 : 46] }); sparks(s, [0, 1.1, 1.1], 10, i % 2 ? STEEL : EMBER); }]),
     [1.36, (s) => { s.shake(0.3); s.mark('flash', [0, 1.1, 1.2], { size: 1.6, life: 0.35, color: EMBER }); s.mark('ring', [0, 0, 1.1], { size: 3, life: 0.6, color: EMBER }); }],
     ...[1.8, 2, 2.2, 2.4].map((t, i): Cue => [t, (s) => { s.mark('claws', [0, 1.3, 0], { size: 1.9 + i * 0.15, life: 0.45, color: i % 2 ? STEEL : EMBER, tilt: [i * 5 - 8, i * 6 - 9] }); dust(s, 0, 5, 4); }]),
-    [3, (s) => { s.shake(0.8); s.mark('crack', [0, 0, 0], { size: 5, life: 2.4, color: EMBER }); s.mark('pillar', [0, 0, 0], { size: 7, life: 1, color: BLOOD }); [0, 0.15, 0.3].forEach((d) => s.mark('ring', [0, 0, 0], { size: 6.5, life: 0.9, color: d ? EMBER : BLOOD, delay: d })); dust(s, 0, 20, 6); sparks(s, [0, 0.6, 0], 36); }]] },
+    [3, (s) => { s.shake(0.8); s.mark('crack', [0, 0, 0], { size: 5, life: 2.4, color: EMBER }); s.mark('pillar', [0, 0, 0], { size: 7, life: 1, color: BLOOD }); [0, 0.15, 0.3].forEach((d) => s.mark('ring', [0, 0, 0], { size: 6.5, life: 0.9, color: d ? EMBER : BLOOD, delay: d })); dust(s, 0, 20, 6); sparks(s, [0, 0.6, 0], 36); }]] }],
   emotes: [
     { label: 'Roar', clip: 'roar', cues: [[0.72, (s) => { s.shake(0.45); s.sound.knock(0, 1); [0, 0.18, 0.36, 0.54].forEach((d) => s.mark('ring', [0, 0, 0], { size: 5, life: 0.8, color: EMBER, delay: d })); dust(s, 0, 14, 4); }]] },
     { label: 'Victory', clip: 'victory', cues: [[0.75, (s) => { s.mark('pillar', [-0.3, 0, 0], { size: 5, life: 1.2, color: EMBER }); s.burst('glow', [-0.3, 1.9, 0], { n: 24, size: 0.06, life: 1.6, color: EMBER, speed: 2.4, up: 0.8 }); }]] },

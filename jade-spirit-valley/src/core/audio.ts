@@ -92,6 +92,15 @@ export class Soundscape {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.25);
   }
 
+  /** a breath of fire */
+  flame(power = 1) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime, len = 0.7 + 0.5 * power, s = new AudioBufferSourceNode(c, { buffer: this.noise, playbackRate: 0.6 }), f = new BiquadFilterNode(c, { type: 'lowpass', frequency: 180, Q: 0.7 }), g = new GainNode(c, { gain: 0 });
+    f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(900 + 500 * power, t + 0.14); f.frequency.exponentialRampToValueAtTime(140, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(1.1, 0.8 * power), t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 2, len + 0.05);
+  }
+
   private tone(f0: number, f1: number, len: number, vol: number, pan: number, at = 0) {
     const c = this.ctx!, t = c.currentTime + at, o = new OscillatorNode(c, { frequency: f0 }), g = new GainNode(c, { gain: 0 });
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);

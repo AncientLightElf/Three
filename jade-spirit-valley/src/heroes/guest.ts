@@ -9,7 +9,7 @@ import { Stage, type Cue, type Kit } from './kit';
 import { Trail } from './trail';
 
 const DRAWN = 260, EFFECTS = 60;
-const SILENT = { swing() {}, knock() {}, chime() {} } as unknown as Soundscape;
+const SILENT = { swing() {}, knock() {}, flame() {}, chime() {} } as unknown as Soundscape;
 
 /** The hero of another player, moved by what that player sends ten times a second. */
 class Guest {
@@ -35,7 +35,7 @@ class Guest {
     const c = await Character.load(this.assets, hero, true);
     if (this.loading !== hero) return;
     this.undress();
-    const clips = new Map<string, { cues: Cue[]; loop: boolean }>([...kit.combo, kit.art, ...kit.emotes].map((m) => [m.clip, { cues: m.cues, loop: 'loop' in m && !!m.loop }]));
+    const clips = new Map<string, { cues: Cue[]; loop: boolean }>([...kit.combo, ...kit.arts, ...kit.emotes].map((m) => [m.clip, { cues: m.cues, loop: 'loop' in m && !!m.loop }]));
     this.body = { hero, c, kit, trail: new Trail(c, kit, this.scene), clips }; this.move = ''; this.scene.add(c.root);
   }
 
@@ -56,7 +56,7 @@ class Guest {
     if (!this.mate.relayed) this.act(pose, away < EFFECTS);
     if (this.mate.speaking) c.face?.talk(0.25);
     c.update(dt, this.motion);
-    trail.update(dt, !!c.move && (kit.combo.some((s) => s.clip === c.move) || c.move === kit.art.clip));
+    trail.update(dt, !!c.move && (kit.combo.some((s) => s.clip === c.move) || kit.arts.some((a) => a.clip === c.move)));
   }
 
   /** glide towards the last known place; jump there after a portal */
@@ -76,7 +76,7 @@ class Guest {
   private act(pose: Pose, effects: boolean) {
     const { c, clips } = this.body!, clip = clips.get(pose.move);
     if (pose.move !== this.move || pose.moveTime < this.moveTime - 0.3) {
-      if (clip && (pose.move !== this.move || !clip.loop)) { c.play(pose.move, clip.loop); this.cueAt = 0; } else if (!clip) c.stop();
+      if (clip && (pose.move !== this.move || !clip.loop)) { const again = pose.move === this.move && c.move === pose.move; if (!again) c.play(pose.move, clip.loop); c.seek(again ? pose.moveTime : 0); this.cueAt = c.moveTime; } else if (!clip) c.stop();
     }
     this.move = pose.move; this.moveTime = pose.moveTime;
     if (!c.move || !clip) return;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WATER_LAYER, type Pipeline } from '../core/pipeline';
 import { FOG_GLSL, G, NOISE_GLSL } from '../shaders/globals';
+import { phoenixGeometry, phoenixMaterial } from './phoenix';
 
 export type RGB = readonly [number, number, number];
 /** ring, array and crack are projected onto whatever surface is there; the others float */
@@ -12,7 +13,12 @@ export type Mote = (typeof MOTES)[number];
 export interface MarkOptions { size: number; life: number; color: RGB; delay?: number; turn?: THREE.Quaternion; /** sweep direction of a slash, spin of an array */ dir?: number }
 export interface MoteOptions { n: number; size: number; life: number; color: RGB; delay?: number; speed?: number; up?: number; spread?: number; gravity?: number; drag?: number; push?: THREE.Vector3 }
 
+/** a bird of flame. `beat`: speed of its wings; `wings`: nothing but the wings, on somebody's back */
+export interface BirdOptions { size: number; life: number; turn: THREE.Quaternion; push?: THREE.Vector3; beat?: number; wings?: boolean }
+
 const QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
+
+const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(QUAD, 3)); return g.setIndex([0, 1, 2, 0, 2, 3]); };
 
 class Pool {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -21,9 +27,7 @@ class Pool {
   private dirty = false;
   private busy = 0;
 
-  constructor(private size: number, names: string[], material: THREE.ShaderMaterial) {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(QUAD, 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  constructor(private size: number, names: string[], material: THREE.ShaderMaterial, g = quad()) {
     for (const n of names) g.setAttribute(n, (this.data[n] = new THREE.InstancedBufferAttribute(new Float32Array(size * 4), 4).setUsage(THREE.DynamicDrawUsage)));
     for (let i = 0; i < size; i++) this.data.aT.array.set([-1e4, 1], i * 4); // all over long ago
     g.instanceCount = size;
@@ -44,11 +48,12 @@ class Pool {
   }
 }
 
-/** Every magical and physical effect around the heroes, in two draw calls that cost nothing while nothing happens. */
+/** Every magical and physical effect around the heroes, in three draw calls that cost nothing while nothing happens. */
 export class Spells {
   private now = 0;
   private marks: Pool;
   private motes: Pool;
+  private birds: Pool;
   private time = { value: 0 };
 
   constructor(scene: THREE.Scene, pipe: Pipeline, private rich: boolean) {
@@ -118,12 +123,17 @@ export class Spells {
           if (k < 3.5) { float i = (exp(-r * r * 7.) + exp(-r * r * 60.) * 1.6) * smoothstep(1., .6, r) * out1 * smoothstep(0., .12, vAge); gl_FragColor = vec4(mix(vC.rgb, vec3(1.), exp(-r * r * 40.) * .7) * i * 1.5 * g, 0.); return; }
           float a = smoothstep(1., .3, r) * out1 * .7; gl_FragColor = vec4(vC.rgb * (uSunColor * .3 + uFogCool * .9 + .01) * a, a * .6); }`,
     }));
-    scene.add(this.marks.mesh, this.motes.mesh);
+    this.birds = new Pool(6, ['aP', 'aQ', 'aV', 'aT'], phoenixMaterial(this.time), phoenixGeometry());
+    scene.add(this.marks.mesh, this.motes.mesh, this.birds.mesh);
   }
 
   mark(kind: Mark, p: THREE.Vector3, o: MarkOptions) {
     const q = o.turn ?? _q.identity(), t = this.now + (o.delay ?? 0);
     this.marks.put(t + o.life, { aP: [p.x, p.y, p.z, o.size], aQ: [q.x, q.y, q.z, q.w], aC: [...o.color, MARKS.indexOf(kind)], aT: [t, o.life, o.dir ?? 1, Math.random()] });
+  }
+
+  bird(p: THREE.Vector3, { size, life, turn: q, push: v, beat = 9, wings }: BirdOptions) {
+    this.birds.put(this.now + life, { aP: [p.x, p.y, p.z, size], aQ: [q.x, q.y, q.z, q.w], aV: [v?.x ?? 0, v?.y ?? 0, v?.z ?? 0, wings ? 1 : 0], aT: [this.now, life, beat, Math.random()] });
   }
 
   burst(kind: Mote, p: THREE.Vector3, o: MoteOptions) {
@@ -138,9 +148,9 @@ export class Spells {
     }
   }
 
-  update(dt: number) { this.now += dt; this.time.value = this.now; this.marks.update(this.now); this.motes.update(this.now); }
+  update(dt: number) { this.now += dt; this.time.value = this.now; this.marks.update(this.now); this.motes.update(this.now); this.birds.update(this.now); }
 
-  /** one of each far below the world, so that both shaders are compiled before they are needed */
-  prime() { const p = new THREE.Vector3(0, -900, 0); this.mark('flash', p, { size: 1, life: 0.01, color: [1, 1, 1] }); this.burst('glow', p, { n: 1, size: 0.1, life: 0.01, color: [1, 1, 1] }); this.marks.update(this.now); this.motes.update(this.now); }
+  /** one of each far below the world, so that the shaders are compiled before they are needed */
+  prime() { const p = new THREE.Vector3(0, -900, 0); this.mark('flash', p, { size: 1, life: 0.01, color: [1, 1, 1] }); this.burst('glow', p, { n: 1, size: 0.1, life: 0.01, color: [1, 1, 1] }); this.bird(p, { size: 1, life: 0.01, turn: _q.identity() }); this.marks.update(this.now); this.motes.update(this.now); this.birds.update(this.now); }
 }
 const _q = new THREE.Quaternion();

@@ -17,6 +17,7 @@ import { Actor } from './heroes/actor';
 import { elf } from './heroes/elf';
 import { Guests } from './heroes/guest';
 import { inosuke } from './heroes/inosuke';
+import { phoenix } from './heroes/phoenix';
 import { Stage, type Kit } from './heroes/kit';
 import { Party } from './net/party';
 import { PartyPanel } from './ui/party';
@@ -26,7 +27,7 @@ import { Bag } from './ui/bag';
 import { Craft } from './ui/craft';
 import { image } from './ui/icons';
 import { Hotbar } from './ui/hotbar';
-import { Lobby } from './ui/lobby';
+import { CHANGE, Lobby } from './ui/lobby';
 import { Blossoms } from './world/blossoms';
 import { G, installGlobals } from './shaders/globals';
 import { Hud } from './ui/hud';
@@ -52,7 +53,7 @@ import { Ambience } from './world/ambience';
 import { Soundscape } from './core/audio';
 import { isInstalled, isIOS, keepOffline } from './core/ios';
 
-const KITS: Kit[] = [elf, inosuke];
+const KITS: Kit[] = [elf, inosuke, phoenix], place = (id?: string) => KITS.findIndex((k) => k.id === id);
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
@@ -100,22 +101,23 @@ async function boot() {
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);
     new Ambience(scene, hf, q.tier !== 'low');
     const sound = new Soundscape(hf);
-    let voice: Voice | undefined;
     // lights must reach both passes
     scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enableAll(); });
 
     const input = new Input(canvas), player = new Player(colliders, hf.half - 18), orbit = new OrbitCamera(camera, colliders), hud = new Hud(hf);
     const floor = (x: number, z: number) => hf.height(x, z);
     const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), journey = new Journey(), menu = new Menu(journey, items), shop = new Workshop(items, journey), craft = new Craft(shop, items), friends = new Companions(scene, assets, floor), bag = new Bag(items), hotbar = new Hotbar(items), lobby = new Lobby(KITS, account), studio = await Studio.build(assets, KITS), stage = new Stage(spells, sound, (k) => orbit.shake(k));
-    voice = await Voice.load(assets.heroBase(elf.id), sound);
-    const actors = KITS.map((k, i) => new Actor(k, heroes[i], player, stage, scene, peak.sage, k.talk && voice));
-    let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
-    const show = (greet = false) => { studio.show(hero, greet); lobby.draw(hero, journey.stats.lv); heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); const { kit } = actors[hero]; input.menu([...kit.emotes.map((e, i): [string, Act] => [e.label, i]), ...(kit.talk ? [['Talk', 'chat'] as [string, Act]] : [])]); };
+    const voices = await Promise.all(KITS.map((k) => (k.talk ? Voice.load(assets.heroBase(k.id), sound) : undefined)));
+    const actors = KITS.map((k, i) => new Actor(k, heroes[i], player, stage, scene, peak.sage, voices[i]));
+    /** `picked`: only looked at in the lobby */
+    let hero = Math.max(0, place(params.get('char') ?? '')), picked = hero, rate = 1, armed = true, warned = 0;
+    const offer = () => lobby.draw(picked, place(account.hero), journey.stats);
+    const show = (greet = false) => { picked = hero; studio.show(hero, greet); offer(); heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); const { kit } = actors[hero]; input.skills(kit.arts); input.menu([...kit.emotes.map((e, i): [string, Act] => [e.label, i]), ...(kit.talk ? [['Talk', 'chat'] as [string, Act]] : [])]); };
     show();
     day.hours = Number(params.get('t') ?? 9.2);
     const fast = () => (rate = rate === 1 ? 40 : 1);
     input.onFast = hud.onFast = fast;
-    input.onAct = (a) => { const me = actors[hero]; if (a === 'hit') { me.attack(); did('strike'); } else if (a === 'art') { me.art(); did('art'); } else if (a === 'chat') me.chat(day.hours); else me.express(a); };
+    input.onAct = (a) => { const me = actors[hero]; if (a === 'hit') { me.attack(); did('strike'); } else if (typeof a === 'string' && a.startsWith('art')) { if (me.art(Number(a.slice(3)))) did('art'); } else if (a === 'chat') me.chat(day.hours); else if (typeof a === 'number') me.express(a); };
     hud.onZone = (n) => { actors[hero].enter(n); did(`visit ${n}`); };
     let riding: '' | 'ground' | 'air' = '', wet = false, pet = true, rode = 0, beat = 0;
     const mount = (how: 'ground' | 'air') => {
@@ -154,7 +156,7 @@ async function boot() {
     const did = (deed: Deed, n?: number) => { for (const q of journey.did(deed, n)) { sound.chime(); hud.say(`Quest complete: ${q.name}`); } };
     const refresh = () => {
       const { stats } = journey;
-      hud.player(account.name, stats, journey.progress, QUESTS.filter((q) => journey.ready(q)).length); bag.show({ equip: [...(account.profile?.equip ?? []), ...shop.worn], stats }); menu.draw(); craft.draw(); actors.forEach((a) => a.shine(SHINE[shop.tiers.sword])); lobby.draw(hero, stats.lv); studio.pet = journey.pet;
+      hud.player(account.name, stats, journey.progress, QUESTS.filter((q) => journey.ready(q)).length); bag.show({ equip: [...(account.profile?.equip ?? []), ...shop.worn], stats }); menu.draw(); craft.draw(); actors.forEach((a) => a.shine(SHINE[shop.tiers.sword])); offer(); studio.pet = journey.pet;
     };
     journey.onChange = refresh; refresh();
     journey.onLevel = (lv) => { hud.say(`Level ${lv}`); spells.mark('pillar', player.p.clone(), { size: 5, life: 1.6, color: [1, 0.8, 0.35] }); };
@@ -179,8 +181,10 @@ async function boot() {
     input.onBag = hotbar.onBag = () => bag.toggle();
     bag.onChange = () => { hotbar.draw(); menu.draw(); craft.draw(); };
     hotbar.onPick = (i) => { if (bag.open) bag.pick(i); else if (input.enabled) bag.use(i); };
-    const choose = (i: number) => { hero = i; show(true); };
-    lobby.onPick = choose; hotbar.onSwap = bag.onWardrobe = () => choose(1 - hero);
+    /** one account, one hero */
+    const bind = (i: number) => { hero = i; account.choose(KITS[i].id); show(true); void account.save(snapshot()); };
+    lobby.onPick = (i) => { picked = i; studio.show(i, true); offer(); };
+    lobby.onChange = () => { if (picked !== hero && journey.pay(CHANGE)) { sound.chime(); bind(picked); } };
     const settings = $<HTMLDialogElement>('#settings'), sounds = $('#sound');
     $('#settings-open').onclick = () => { settings.showModal(); if (!lobby.open) pause(true); };
     settings.onclose = () => { if (!lobby.open) pause(false); };
@@ -234,7 +238,6 @@ async function boot() {
       time += dt;
       G.uTime.value = time;
       input.update();
-      if (input.takeSwap()) choose(1 - hero);
       owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeof RIDES] : undefined;
       player.update(dt, input, orbit.yaw);
       if (riding && (rode += player.travel * dt) > 10) { did('ride', rode); rode = 0; }
@@ -250,6 +253,8 @@ async function boot() {
       guests.update(dt, party.mates, player.p); hud.mates = [...guests.all.values()];
       if (input.enabled) checkPortals();
       if (player.atBorder && time > warned) { warned = time + 12; hud.say('This road leads on to the next region of the continent'); actors[hero].border(); }
+      if (input.held) actors[hero].hold();
+      const shot = player.mount ? undefined : actors[hero].shot(), rad = Math.PI / 180; orbit.film = shot && { yaw: player.yaw + shot[1] * rad, dist: shot[2], pitch: -shot[3] * rad };
       if (!free) orbit.update(dt, input, player.eye, player.travel);
     };
     const world = (dt: number) => {
@@ -307,13 +312,13 @@ async function boot() {
     if (!params.has('test') || params.has('warm')) await warmUp();
     const snapshot = (): State => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, hero: KITS[hero].id, items: items.all, journey: journey.all, maps: hud.places });
     /** continue where the account left off */
-    const restore = (place: boolean) => {
-      const { profile: was, unsent } = account, at = was ? was.at : unsent, { own } = account, h = KITS.findIndex((k) => k.id === own?.hero), edge = hf.half - 20;
+    const restore = (move: boolean) => {
+      const { profile: was, unsent } = account, at = was ? was.at : unsent, { own } = account, h = place(account.hero ?? own?.hero), edge = hf.half - 20;
       if (own) { items.restore(own.items); journey.restore(own.journey); }
       journey.account(was?.stats);
       was?.unlocked.forEach((n) => hud.unlocked.add(n)); 
-      if (place && h >= 0) { hero = h; show(); }
-      if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
+      if (move && h >= 0) { hero = h; show(); } else offer();
+      if (move && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };
     const home = () => { void account.save(snapshot()); input.enabled = false; document.exitPointerLock?.(); lobby.show(true); };
     hud.onHome = home;
@@ -323,9 +328,17 @@ async function boot() {
     restore(true); describe(); company.draw();
     account.onChange = () => { restore(!document.body.classList.contains('playing')); describe(); if (account.name === undefined) party.leave(); company.draw(); };
     addEventListener('visibilitychange', () => { if (document.hidden && document.body.classList.contains('playing')) void account.save(snapshot()); });
+    lobby.onStart = () => {
+      const own = place(account.hero);
+      if (own >= 0 && picked !== own) { lobby.ask(picked, own); return; }
+      if (own < 0) bind(picked);
+      lobby.show(false); input.enabled = true; canvas.focus(); input.lock(); sound.start();
+      const voice = voices[hero]; if (voice && !voice.ready) void voice.start().then(() => actors[hero].greet(day.hours));
+      entered = true;
+    };
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { shop, craft, journey, menu, mount, friends, studio, pipe, lobby, hotbar, home, party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { renderer.info.reset(); draw(dt); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { bind, shop, craft, journey, menu, mount, friends, studio, pipe, lobby, hotbar, home, party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { renderer.info.reset(); draw(dt); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('away'); lobby.show(false); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
@@ -341,11 +354,6 @@ async function boot() {
     if (lowered) hint.textContent = `Graphics were set to Low because the device ran out of memory. ${hint.textContent}`;
     intro.classList.add('away'); lobby.show(true); enter.hidden = false; enter.focus();
     void keepOffline().catch(() => undefined);
-    lobby.onStart = () => {
-      lobby.show(false); input.enabled = true; canvas.focus(); input.lock(); sound.start();
-      if (!entered) void voice?.start().then(() => actors[hero].greet(day.hours));
-      entered = true;
-    };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);

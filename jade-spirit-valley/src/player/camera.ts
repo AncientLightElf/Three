@@ -9,6 +9,11 @@ export class OrbitCamera {
   dist = 4.6;
   /** steps back for a mount */
   extra = 0;
+  /** the place of a filmed scene: yaw, distance, pitch; looking around ends it */
+  film?: { yaw: number; dist: number; pitch: number };
+  private filming = 0;
+  private cut = false;
+  private scene = { yaw: 0, dist: 4.6, pitch: 0 };
   private cur = 4.6;
   private focus = new THREE.Vector3();
   private shock = 0;
@@ -27,10 +32,13 @@ export class OrbitCamera {
     const k = 1 - Math.exp(-dt * 16);
     this.focus.x += (eye.x - this.focus.x) * k; this.focus.z += (eye.z - this.focus.z) * k; this.focus.y += (eye.y - this.focus.y) * (1 - Math.exp(-dt * 10));
     if (this.focus.distanceToSquared(eye) > 9) this.focus.copy(eye);
-    const cp = Math.cos(this.pitch);
-    _d.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp);
-    _o.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(0.32 * Math.min(1, this.dist / 4)).add(this.focus);
-    const free = Math.max(0.6, this.c.sight(_o, _d, this.dist + this.extra + 0.3) - 0.3);
+    if (!this.film) this.cut = false; else if (this.calm || Math.hypot(l.x, l.y) > 0.012) this.cut = true;
+    const on = this.film && !this.cut; this.filming += ((on ? 1 : 0) - this.filming) * (1 - Math.exp(-dt * (on ? 3.2 : 4.5)));
+    if (on) this.scene = { ...this.film! }; const f = this.filming < 0.002 ? 0 : this.filming, d = this.scene.yaw - this.yaw;
+    const yaw = this.yaw + Math.atan2(Math.sin(d), Math.cos(d)) * f, pitch = this.pitch + (this.scene.pitch - this.pitch) * f, away = this.dist + (this.scene.dist - this.dist) * f, cp = Math.cos(pitch);
+    _d.set(Math.sin(yaw) * cp, -Math.sin(pitch), Math.cos(yaw) * cp);
+    _o.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.32 * Math.min(1, this.dist / 4) * (1 - f)).add(this.focus);
+    const free = Math.max(0.6, this.c.sight(_o, _d, away + this.extra + 0.3) - 0.3);
     this.cur = free < this.cur ? free : this.cur + (free - this.cur) * (1 - Math.exp(-dt * 4));
     const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.water(p), g = this.c.ground(p);
     p.y = Math.max(p.y, g + 0.25, w > -99 ? w + 0.28 : -1e9);

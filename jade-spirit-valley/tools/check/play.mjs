@@ -52,24 +52,43 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   for (const [i, n] of ['dance', 'hair', 'angry', 'shy', 'tease', 'yandere'].entries()) { a1 = await act(`Digit${i + 1}`, 1.4); ok(`expression: ${n}`, a1.move === n && a1.face && a1.text.length > 1, a1.text); }
   await act('Digit1', 6); a1 = await p.evaluate(() => window.game.elf.move); ok('dance loops', a1 === 'dance'); a1 = await act('Digit1', 0.5, false); ok('dance stops on the same key', !a1.move);
   await act('KeyF', 1); r = await run(p, ['KeyW'], 1.5, { p: [town[0], town[1] + 60], yaw: 0 }); ok('walking cancels a form', r.d > 2 && !(await p.evaluate(() => window.game.elf.move)), r.d.toFixed(2));
-  // every strike, art and emote of both heroes shows effects; the second hero fights too
+  // every strike, art and emote of every hero shows effects
   const showy = await p.evaluate(() => {
     const g = window.game, key = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); }, out = {}, [x, z] = g.hf.layout.medieval;
-    for (let hero = 0; hero < 2; hero++) {
-      const { kit } = g.actors[hero], c = g.heroes[hero], did = {}; if (hero) { key('KeyC'); g.step(1 / 60); }
+    for (let hero = 0; hero < g.actors.length; hero++) {
+      const { kit } = g.actors[hero], c = g.heroes[hero], did = {}; g.bind(hero); g.step(1 / 60);
       const mark = g.spells.mark, burst = g.spells.burst; let n = 0; g.spells.mark = (...a) => { n++; mark.apply(g.spells, a); }; g.spells.burst = (...a) => { n++; burst.apply(g.spells, a); };
       const settle = () => { c.stop(); g.player.place(x, z + 60); for (let i = 0; i < 40; i++) g.step(1 / 60); n = 0; }, play = (code, clip) => { settle(); key(code); g.step(1 / 60); const right = c.move === clip; for (let i = 0; i < 90; i++) g.step(1 / 60); did[clip] = right && n > 0; };
       settle(); for (const s of kit.combo) { n = 0; key('KeyJ'); for (let i = 0; i < 60 && c.move !== s.clip; i++) g.step(1 / 60); const right = c.move === s.clip; for (let i = 0; i < 28; i++) g.step(1 / 60); did[s.clip] = right && n > 0; }
-      play('KeyF', kit.art.clip); kit.emotes.forEach((e, i) => play(`Digit${i + 1}`, e.clip)); play('Space', undefined); did.jump = did.undefined; delete did.undefined;
+      kit.arts.forEach((a, i) => play(['KeyF', 'KeyH', 'KeyY', 'KeyU'][i], a.clip)); kit.emotes.forEach((e, i) => play(`Digit${i + 1}`, e.clip)); play('Space', undefined); did.jump = did.undefined; delete did.undefined;
       settle(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); for (let i = 0; i < 90; i++) g.step(1 / 60); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); did.steps = n > 0;
       g.spells.mark = mark; g.spells.burst = burst; out[kit.id] = did;
     }
-    key('KeyC'); g.step(1 / 60); return out;
+    g.bind(0); g.step(1 / 60); return out;
   });
   for (const [h, did] of Object.entries(showy)) ok(`${h}: every move has effects`, Object.keys(did).length > 9 && Object.values(did).every(Boolean), Object.entries(did).filter(([, v]) => !v).map(([n]) => n).join() || Object.keys(did).join());
+  // the last kick of the phoenix goes on for as long as the attack is held, and hair and cloth follow without stretching
+  const kicks = await p.evaluate(() => {
+    const g = window.game, key = (t) => dispatchEvent(new KeyboardEvent(t, { code: 'KeyJ' })), [x, z] = g.hf.layout.medieval, c = g.heroes[2]; g.bind(2); g.player.place(x, z + 60); c.stop(); for (let i = 0; i < 40; i++) g.step(1 / 60);
+    for (let n = 0; n < 5; n++) { key('keydown'); key('keyup'); for (let i = 0; i < 90 && c.move !== `hit${n + 1}`; i++) g.step(1 / 60); }
+    let flips = 0, held = 0; key('keydown'); for (let i = 0; i < 480; i++) { const t = c.moveTime; g.step(1 / 60); if (c.move === 'hit5') held++; if (c.moveTime < t) flips++; } key('keyup'); for (let i = 0; i < 240; i++) g.step(1 / 60);
+    const ended = !c.move, tips = []; c.root.updateMatrixWorld(true); c.root.traverse((o) => { if (/^bone_\w+Tip$/.test(o.name)) tips.push(o); }); const v = tips.map((o) => o.getWorldPosition(g.player.p.clone())), far = Math.max(...v.map((q) => q.distanceTo(g.player.p)));
+    key('keydown'); key('keyup'); g.step(1 / 60); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyU' })); for (let i = 0; i < 60; i++) g.step(1 / 60); const film = !!g.orbit.film; for (let i = 0; i < 260; i++) g.step(1 / 60);
+    const out = { flips, held, ended, far, sane: v.every((q) => Number.isFinite(q.x) && q.y > g.player.p.y - 0.1), film, back: !g.orbit.film }; g.bind(0); g.step(1 / 60); return out;
+  });
+  ok('Unlimited Kick goes on while the attack is held', kicks.held === 480 && kicks.flips >= 3 && kicks.ended, JSON.stringify(kicks)); ok('hair and cloth hang from the body', kicks.sane && kicks.far < 2.4); ok('an art is filmed and gives the camera back', kicks.film && kicks.back);
+  // one account, one hero
+  const swap = await p.evaluate(() => {
+    const g = window.game, q = (s) => document.querySelector(s), look = (id) => q(`[data-hero=${id}]`).click(), out = [], kept = g.journey.all; g.home(); q('#enter').hidden = false; g.journey.account({ title: 'Mortal', lv: 1, exp: 0, gold: 99999, point: 0 });
+    look('inosuke'); out.push(q('#enter').disabled, g.snapshot().hero === 'elf'); g.journey.account({ title: 'Mortal', lv: 1, exp: 0, gold: 100005, point: 0 }); out.push(!q('#enter').disabled);
+    q('#enter').click(); out.push(q('#change').open); q('#change .no').click(); out.push(!q('#change').open, g.snapshot().hero === 'elf', g.journey.stats.gold === 100005 + g.journey.all.gold);
+    const had = g.journey.stats.gold; q('#enter').click(); q('#change .yes').click(); out.push(g.snapshot().hero === 'inosuke', g.journey.stats.gold === had - 100000, g.account.hero === 'inosuke', q('#enter').textContent.includes('Start'));
+    g.bind(0); g.journey.account(); g.journey.restore(kept); g.lobby.show(false); g.input.enabled = true; return out;
+  });
+  ok('another hero costs 100,000 gold, after a question', swap.every(Boolean), swap.join());
   // bag and items
   await p.setViewportSize({ width: 740, height: 360 }); await p.keyboard.press('KeyB'); ok('B opens the bag and pauses the hero', (await p.isVisible('#bag section')) && !(await p.evaluate(() => window.game.input.enabled)));
-  await p.click('#bag [data-tab=Armor]'); ok('armor has its own slots', await p.isVisible('#bag .wear [title="Weapon: empty"]')); const who = () => p.evaluate(() => window.game.lobby && document.querySelector('#heroes [aria-pressed=true]').dataset.hero), first = await who(); await p.evaluate(() => document.querySelector('#bag .wardrobe').click()); ok('the wardrobe changes the hero', (await who()) !== first && (await p.isVisible('#bag section'))); await p.click('#t-swap');
+  await p.click('#bag [data-tab=Armor]'); ok('armor has its own slots', await p.isVisible('#bag .wear [title="Weapon: empty"]'));
   await p.click('#hotbar .cell:nth-child(3)'); ok('a quick slot picks its item in the open bag', (await p.textContent('#bag .card b')) === (await p.getAttribute('#hotbar .cell:nth-child(3)', 'title')) && (await p.isVisible('#bag section')));
   await p.click('#bag .slots button:nth-child(2)'); await p.click('#bag .use'); const bag = await p.evaluate(() => ({ on: window.game.input.enabled, pill: window.game.items.of('pill') })); ok('using an item closes the bag', bag.on && bag.pill === 1 && !(await p.isVisible('#bag section')), JSON.stringify(bag));
   r = await run(p, ['KeyW', 'ShiftLeft'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('swift pill makes the hero faster', r.d > 17, r.d.toFixed(1));
@@ -122,17 +141,17 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   // real start flow, touch
   const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), t = await ctx.newPage(); t.on('pageerror', (e) => ok('no touch page error', false, e.message));
   await t.goto(`${url}?debug&q=low`); await t.waitForSelector('#enter:not([hidden])', { timeout: 90000 }); await t.waitForTimeout(800);
-  await t.tap('[data-hero=inosuke]'); ok('a hero can be picked in the lobby', (await t.getAttribute('[data-hero=inosuke]', 'aria-pressed')) === 'true' && !(await t.isVisible('#hotbar'))); await t.tap('[data-hero=elf]'); await t.tap('#enter'); ok('starting leaves the lobby', (await t.isVisible('#hotbar')) && !(await t.isVisible('#lobby'))); await t.waitForTimeout(1500);
+  await t.tap('[data-hero=inosuke]'); ok('a hero can be picked in the lobby', (await t.getAttribute('[data-hero=inosuke]', 'aria-pressed')) === 'true' && !(await t.isVisible('#hotbar'))); await t.tap('[data-hero=phoenix]'); await t.tap('#enter'); ok('starting leaves the lobby', (await t.isVisible('#hotbar')) && !(await t.isVisible('#lobby'))); await t.waitForTimeout(1500);
   const pos = async () => (await t.textContent('#debug')).split('\n')[2].split(' ').map(Number), a = await pos();
   const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); for (let i = 0, q = a; i < 16 && Math.hypot(q[0] - a[0], q[2] - a[2]) <= 1.2; i++) { await t.waitForTimeout(700); q = await pos(); }
   if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 90000 });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.waitForTimeout(800); const z = await pos();
   await t.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => setTimeout(() => raf(f), 2000); }); // leave time for taps between slow software-rendered frames
-  ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#t-swap')) && (await t.isVisible('#t-hit')) && (await t.isVisible('#bag-open')));
+  ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#skills [data-art="3"]')) && (await t.isVisible('#t-hit')) && (await t.isVisible('#bag-open')));
   const [hit, jump] = await t.evaluate(() => ['#t-hit', '#t-jump'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())); ok('jump sits above a bigger attack button', jump.y + jump.height < hit.y && jump.width < hit.width);
-  await t.tap('#t-swap'); await t.waitForTimeout(6000); ok('attack stays for the other hero', await t.isVisible('#t-hit'));
-  await t.tap('#t-mood'); ok('emote menu opens with the moves of this hero', (await t.textContent('#moods')).startsWith('Roar') && (await t.isVisible('#moods')));
-  const over = await t.evaluate(() => { const all = ['#corner', '#stats', '#tools', '#vitals', '#craft-open', '#settings-open', '#side', '#hotbar', '#t-run', '#t-mount', '#t-fly', '#t-pet', '#t-hit', '#t-jump', '#t-art'].map((s) => [s, document.querySelector(s).getBoundingClientRect()]), hits = []; for (const [i, [a, p]] of all.entries()) { if (p.left < 0 || p.top < 0 || p.right > innerWidth || p.bottom > innerHeight) hits.push(`${a} outside`); for (const [b, q] of all.slice(i + 1)) if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) hits.push(`${a} on ${b}`); } return hits; });
+  ok('the first choice is kept', await t.evaluate(() => localStorage.getItem('hero ') === 'phoenix'));
+  await t.tap('#t-mood'); ok('emote menu opens with the moves of this hero', (await t.textContent('#moods')).startsWith('Dance') && (await t.isVisible('#moods')));
+  const over = await t.evaluate(() => { const all = ['#corner', '#stats', '#tools', '#vitals', '#craft-open', '#settings-open', '#side', '#hotbar', '#t-run', '#t-mount', '#t-fly', '#t-pet', '#t-hit', '#t-jump', '#t-art', ...[1, 2, 3].map((i) => `#skills [data-art="${i}"]`)].map((s) => [s, document.querySelector(s).getBoundingClientRect()]), hits = []; for (const [i, [a, p]] of all.entries()) { if (p.left < 0 || p.top < 0 || p.right > innerWidth || p.bottom > innerHeight) hits.push(`${a} outside`); for (const [b, q] of all.slice(i + 1)) if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) hits.push(`${a} on ${b}`); } return hits; });
   ok('nothing on the screen overlaps', !over.length, over.join());
   await t.tap('#t-mood'); const quick = await t.textContent('#hotbar .cell'); await t.tap('#hotbar .cell'); await t.waitForTimeout(500); ok('a tap on a quick slot uses the item', Number(await t.textContent('#hotbar .cell')) === Number(quick) - 1, quick);
   await t.tap('#t-run'); ok('the run button stays on', (await t.getAttribute('#t-run', 'aria-pressed')) === 'true'); await t.tap('#shop-open'); ok('the shop opens above everything', await t.evaluate(() => { const b = document.querySelector('#hotbar').getBoundingClientRect(); return !!document.elementFromPoint(b.x + 20, b.y + 10).closest('#menu'); })); await t.tap('#menu .close');

@@ -3,7 +3,7 @@ import type { Character } from '../player/character';
 import type { Eyes, Mouth } from '../player/face';
 import type { Player } from '../player/player';
 import type { Voice } from '../player/voice';
-import type { Cue, Emote, Kit, Stage } from './kit';
+import type { Art, Cue, Emote, Kit, Shot, Stage } from './kit';
 import { Trail } from './trail';
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -42,10 +42,26 @@ export class Actor {
     this.strike(0);
   }
 
-  art() {
-    const { art } = this.kit;
-    if (!this.ready() || this.c.move === art.clip) return;
+  /** the attack is held down */
+  hold() { if (this.combo >= 0 && this.kit.combo[this.combo].again) this.queued = true; }
+
+  art(i = 0) {
+    const art = this.kit.arts[i];
+    if (!art || !this.ready() || this.casting) return false;
     this.reset(); this.play(art.clip, art.cues); this.c.face?.set('soft', undefined, 6.4); art.swing.forEach((t) => this.stage.sound.swing(0.7, t));
+    if (art.line) this.speak([art.line], 'soft', undefined, true);
+    return true;
+  }
+
+  private get casting(): Art | undefined { return this.kit.arts.find((a) => a.clip === this.c.move); }
+
+  /** where the camera should be while an art is performed */
+  shot(): Shot | undefined {
+    const shots = this.active ? this.casting?.shots : undefined, t = this.c.moveTime;
+    if (!shots) return;
+    const i = shots.findIndex((s) => s[0] > t); if (i < 1) return i ? undefined : shots[0];
+    const [a, b] = [shots[i - 1], shots[i]], k = (t - a[0]) / (b[0] - a[0]), e = k * k * (3 - 2 * k), mix = (n: 1 | 2 | 3) => a[n] + (b[n] - a[n]) * e;
+    return [t, mix(1), mix(2), mix(3)];
   }
 
   express(i: number) {
@@ -102,7 +118,7 @@ export class Actor {
     if (this.combo >= 0) {
       const s = kit.combo[this.combo], t = c.moveTime, [a, b, v] = s.push, last = this.combo === kit.combo.length - 1;
       if (t > a && t < b && !p.mount) { p.v.x = Math.sin(p.yaw) * v; p.v.z = Math.cos(p.yaw) * v; }
-      if (this.queued && t > s.next) { if (!last) this.strike(this.combo + 1); else this.queued = false; }
+      if (this.queued && t > s.next) { if (!last) this.strike(this.combo + 1); else { this.queued = false; if (s.again && t < s.next + 0.2) { this.cueAt = s.again[1] + t - s.again[0]; c.seek(this.cueAt); this.calm = 0; this.onStrike?.(); } } }
       else if (!c.move) { this.reset(); if (last && kit.talk) this.speak(kit.talk.win, 'happy', 'smile'); }
     } else if (this.emote) {
       const { e, said } = this.emote;
@@ -115,7 +131,7 @@ export class Actor {
     }
     this.perform();
     this.travel(dt);
-    this.trail.update(dt, !!c.move && (this.combo >= 0 || c.move === kit.art.clip || !!this.emote?.e.loop));
+    this.trail.update(dt, !!c.move && (this.combo >= 0 || !!this.casting || !!this.emote?.e.loop));
 
     if (m.landed && this.air > 1.05) { this.speak(['land'], 'pain', 'oh', true); c.face?.set('pain', 'oh', 1.4); }
     this.air = m.grounded || m.swimming ? 0 : this.air + dt;
@@ -124,7 +140,7 @@ export class Actor {
     const h = Math.floor(hours);
     if (h !== this.hour) { if (this.hour >= 0 && (h === 6 || h === 17 || h === 20)) this.once(daytime(hours), 60, 'soft', 'smile'); this.hour = h; }
     this.calm = moving || p.mount || c.move || m.swimming ? 0 : this.calm + dt;
-    if (kit.talk && this.calm > this.fidget) { this.calm = 0; this.fidget = 18 + Math.random() * 16; if (Math.random() < 0.4) this.express(pick([1, 3, 4])); else this.speak(kit.talk.idle, pick<Eyes>(['soft', 'happy']), 'smile'); }
+    if (kit.talk && this.calm > this.fidget) { this.calm = 0; this.fidget = 18 + Math.random() * 16; if (Math.random() < 0.4) this.express(pick(kit.talk.fidgets)); else this.speak(kit.talk.idle, pick<Eyes>(['soft', 'happy']), 'smile'); }
   }
 
   /** run the effects the clip has passed since the last step; a loop starts over */

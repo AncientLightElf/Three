@@ -7,10 +7,12 @@ Tidak ada aset berbayar. Aset baru harus CC0, MIT, atau dibuat oleh skrip di `to
 | Aset | Sumber | Lisensi | Perubahan |
 |---|---|---|---|
 | `elf` | "FENWILLOW", 6 / Atahan3D (Sketchfab) | CC BY 4.0, wajib atribusi | rig, retarget, jumlah poligon dan ukuran tekstur dikurangi; desain asli. `elf_repair.py`: tangan kiri dilepas dari pinggul dan lubangnya ditutup, telapak kiri, sisi dalam lengan, lapisan jubah dan rambut dicat ulang, tongkat dibuat ulang sebagai mesh dengan bone sendiri, 8 bentuk mata dan 8 bentuk mulut. `elf_moves.py`: 11 gerakan (4 pukulan, jurus panjang, tarian, 5 ekspresi) dibuat sendiri dengan IK |
-| `elf_voice`, `elf_lines` | suara sintetis **VOICEVOX:九州そら**, naskah sendiri | [ketentuan suara](https://zunko.jp/con_ongen_kiyaku.html): bebas dipakai termasuk komersial, **wajib mencantumkan "VOICEVOX:九州そら"** | 45 kalimat dari `tools/voice/lines.json`, satu MP3; aksen Kansai adalah perkiraan |
+| `elf_voice`, `elf_lines` | suara sintetis **VOICEVOX:九州そら**, naskah sendiri | [ketentuan suara](https://zunko.jp/con_ongen_kiyaku.html): bebas dipakai termasuk komersial, **wajib mencantumkan "VOICEVOX:九州そら"** | 45 kalimat dari `tools/voice/elf.json`, satu MP3; aksen Kansai adalah perkiraan |
 | `inosuke` | "Inosuke free fire original rig", rocklee.ff (Sketchfab) | CC BY 4.0 menurut pengunggah; karakternya milik Demon Slayer / Free Fire, **jangan dipakai untuk rilis publik** | retarget animasi; jurus cakar, raungan, dan pose menang dari `tools/blender/inosuke_moves.py` (gerakan sendiri) |
+| `phoenix` | ["Phoenix Flame Dancer - Image to 3D - Snapshapy"](https://sketchfab.com/3d-models/phoenix-flame-dancer-image-to-3d-snapshapy-1266c374be19456eb747aec8fa246207), Lucia Eriksen (Sketchfab) | CC BY 4.0, wajib atribusi | 965k → 60k segitiga, rig 62 bone dengan rantai untuk rambut, rok, dan lengan baju (`phoenix_segment.py`, `phoenix_rig.py`), celana pendek dicat di bawah rok; 16 gerakan dibuat sendiri dengan IK (`phoenix_choreography.py`, `phoenix_moves.py`) |
+| `phoenix_voice`, `phoenix_lines` | suara sintetis **VOICEVOX:中部つるぎ**, naskah sendiri | [ketentuan suara](https://zunko.jp/con_ongen_kiyaku.html): bebas dipakai termasuk komersial, **wajib mencantumkan "VOICEVOX:中部つるぎ"** | 38 kalimat dari `tools/voice/phoenix.json`, satu MP3 |
 
-Klip idle, walk, run, jump, fall, land di dalam kedua GLB: Mixamo lewat contoh three.js, ketentuan Mixamo berlaku.
+Klip idle, walk, run (Phoenix) serta idle, walk, run, jump, fall, land (elf, Inosuke): Mixamo lewat contoh three.js, ketentuan Mixamo berlaku.
 
 ## Dibuat oleh skrip (milik proyek)
 

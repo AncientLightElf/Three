@@ -23,7 +23,7 @@ const until = (p, f, arg, timeout = 20000) => p.waitForFunction(f, arg, { timeou
 const place = (p, dx) => p.evaluate((dx) => { const { player, hf, orbit } = window.game, [x, z] = hf.layout.medieval; player.place(x + dx, z + 60, 0); window.run(0.1); orbit.yaw = 0; }, dx);
 const { PART } = process.env;
 if (PART !== 'party') {
-  const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'elf', true)]), t0 = Date.now(), all = [ann, ben, cat];
+  const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'phoenix', true)]), t0 = Date.now(), all = [ann, ben, cat];
   await place(ann, 0); await place(ben, 4); await place(cat, 8);
   await ann.evaluate(() => window.game.company.seek()); await until(ann, () => window.game.party.code); await Promise.all([ben, cat].map((p) => p.evaluate(() => window.game.company.seek())));
   const met = (name) => { const m = window.game.party.mates.find((m) => m.name === name); return !!m?.connected && !!m.pose; };
@@ -38,7 +38,7 @@ if (PART !== 'party') {
   await Promise.all(all.map((p) => p.context().close()));
 }
 if (PART !== 'world') {
-const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'elf')]);
+const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'phoenix')]);
 await place(ann, 0); await place(ben, 4);
 
 await ann.evaluate(() => { window.game.company.toggle(true); window.game.company.seek(); }); await until(ann, () => window.game.party.code); const code = await ann.evaluate(() => window.game.party.code), t0 = Date.now(); await ben.evaluate(() => { window.game.company.toggle(true); window.game.company.seek(); });

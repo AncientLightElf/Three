@@ -17,7 +17,6 @@ export class Bag {
   open = false;
   onToggle?: (open: boolean) => void;
   onUse?: (i: Item) => void;
-  onWardrobe?: () => void;
   onChange?: () => void;
   /** where the hero is drawn */
   readonly stage: HTMLElement;
@@ -36,11 +35,10 @@ export class Bag {
       <div class="stage mr-32 min-h-0 small:mr-25 narrow:mr-0 cursor-grab touch-none [grid-area:stage]" aria-hidden="true"></div>
       <dl class="stats grid content-start gap-y-1 self-start justify-self-end rounded-xl bg-black/20 px-3 py-2 text-sm tabular-nums [grid-area:stage] small:gap-y-0 small:px-2 small:py-1.5 small:text-xs narrow:w-full narrow:grid-cols-3 narrow:gap-x-5 narrow:[grid-area:stats]"></dl>
       <div class="card flex min-h-14 items-center gap-3 rounded-xl bg-black/30 px-3 py-2 [grid-area:card] small:min-h-12 small:py-1"><div class="min-w-0 grow"><b class="block font-semibold"></b><p class="text-sm leading-tight text-white/80 small:text-xs"></p></div><button class="use btn-main min-h-10 shrink-0 px-6 small:min-h-9 small:px-4">Use</button></div></section>
-      <div class="absolute top-(--t) right-(--r) z-30">${CLOSE}</div>
-      <button class="wardrobe btn-main absolute right-(--r) bottom-[max(10px,env(safe-area-inset-bottom))] z-30 gap-2 small:min-h-9 small:px-3 small:text-sm narrow:bottom-[calc(max(8px,env(safe-area-inset-bottom))+108px)] narrow:hidden">${glyph('M5 4h6v16H5zM13 4h6v16h-6zM9 11.500v2M15 11.500v2', 'size-5')}Wardrobe</button>`;
+      <div class="absolute top-(--t) right-(--r) z-30">${CLOSE}</div>`;
     const $ = <T extends HTMLElement>(s: string) => p.querySelector<T>(s)!;
     this.stage = $('.stage');
-    $('.close').onclick = () => this.toggle(false); $('.wardrobe').onclick = () => this.onWardrobe?.(); $('.use').onclick = () => { if (isItem(this.picked)) this.use(this.picked); };
+    $('.close').onclick = () => this.toggle(false); $('.use').onclick = () => { if (isItem(this.picked)) this.use(this.picked); };
     p.querySelectorAll<HTMLElement>('.tab').forEach((b) => { b.onclick = () => { this.tab = b.dataset.tab as Tab; this.draw(); }; });
     addEventListener('keydown', (e) => { if (this.open && (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyI')) { e.stopImmediatePropagation(); this.toggle(false); } }, true);
     document.body.append(p);

@@ -29,12 +29,13 @@
         <ul id="heroes" class="pointer-events-auto grid gap-4 short:gap-2" aria-label="Heroes"></ul>
       </div>
       <p id="account-name" class="absolute top-(--t) right-[calc(var(--r)+68px)] flex min-h-13 items-center text-lg drop-shadow-[0_1px_3px_rgb(0_0_0/.8)] small:min-h-11 small:text-sm"></p>
-      <p id="hint" class="absolute inset-x-0 bottom-(--b) mx-auto max-w-80 text-center text-sm text-balance text-white/85 drop-shadow-[0_1px_3px_rgb(0_0_0/.9)] narrow:bottom-[calc(var(--b)+140px)] short:max-w-60 short:text-xs"></p>
+      <p id="hint" class="absolute inset-x-0 bottom-(--b) mx-auto max-w-80 text-center text-sm text-balance text-white/85 drop-shadow-[0_1px_3px_rgb(0_0_0/.9)] narrow:bottom-[calc(var(--b)+172px)] short:max-w-60 short:text-xs"></p>
       <div class="pointer-events-auto absolute bottom-(--b) left-(--l) flex items-center gap-3 narrow:bottom-[calc(var(--b)+72px)]">
         <button type="button" id="download-open" class="orb grid size-13 place-items-center rounded-full small:size-11" aria-label="Download the game" title="Download the game"><svg class="icon size-6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg></button>
         <div id="account" class="flex items-center gap-3" hidden><button type="button" id="login" class="btn">Log in</button><button type="button" id="register" class="btn">Register</button><button type="button" id="logout" class="btn">Log out</button></div>
       </div>
-      <button id="enter" class="btn-main pointer-events-auto absolute right-[calc(var(--r)+1rem)] bottom-[calc(var(--b)+1.5rem)] min-h-16 min-w-52 text-xl small:bottom-(--b) small:min-h-13 small:min-w-44 small:text-lg narrow:inset-x-(--l) narrow:right-(--r)" hidden><span class="flex items-center justify-between gap-2"><svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l5 6-5 6M12 6l5 6-5 6"/></svg>Start Adventure<svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-5 6 5 6M12 6l-5 6 5 6"/></svg></span></button>
+      <p id="oath" class="absolute right-[calc(var(--r)+1rem)] bottom-[calc(var(--b)+6.2rem)] w-52 text-center text-sm text-balance drop-shadow-[0_1px_3px_rgb(0_0_0/.9)] small:bottom-[calc(var(--b)+3.8rem)] small:w-44 small:text-xs narrow:inset-x-(--l) narrow:bottom-[calc(var(--b)+126px)] narrow:mx-auto narrow:w-auto"></p>
+      <button id="enter" class="btn-main pointer-events-auto absolute right-[calc(var(--r)+1rem)] bottom-[calc(var(--b)+1.5rem)] min-h-16 min-w-52 text-xl small:bottom-(--b) small:min-h-13 small:min-w-44 small:text-lg narrow:inset-x-(--l) narrow:right-(--r)" hidden><span class="flex items-center justify-between gap-2"><svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l5 6-5 6M12 6l5 6-5 6"/></svg><b class="font-[inherit]">Start Adventure</b><svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-5 6 5 6M12 6l-5 6 5 6"/></svg></span></button>
     </main>
     <button type="button" id="settings-open" class="orb fixed top-(--t) ingame:top-[calc(var(--t)+68px)] small:ingame:top-[calc(var(--t)+52px)] right-(--r) z-10 grid size-14 place-items-center rounded-full small:size-11 [body.bagged_&]:hidden" aria-label="Settings" title="Settings"><svg class="icon size-7 small:size-6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zM10.3 3h3.4l.5 2.6 1.8 1 2.5-.9 1.7 3-2 1.7v2.1l2 1.7-1.7 3-2.5-.9-1.8 1-.5 2.7h-3.4l-.5-2.7-1.8-1-2.5.9-1.7-3 2-1.7v-2.1l-2-1.7 1.7-3 2.5.9 1.8-1z"/></svg></button>
     <dialog id="settings" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="settings-title">
@@ -83,9 +84,14 @@
       </ol>
       <form method="dialog"><button class="btn-main w-full">Got it</button></form>
     </dialog>
+    <dialog id="change" class="sheet m-auto w-[min(26rem,92vw)] p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="change-title">
+      <h2 id="change-title" class="text-2xl"></h2>
+      <p class="my-4"></p>
+      <form method="dialog" class="flex gap-3"><button type="button" class="yes btn-main grow">Pay 100,000 gold</button><button class="no btn grow"></button></form>
+    </dialog>
     <dialog id="credits" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="credits-title">
       <h2 id="credits-title" class="text-2xl">Licences</h2>
-      <p class="my-4">Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, mounts and pets “xiuxian-clay-models” by gaojing-ops (GitHub), “Horse” by MAXDESIGN-3D (Sketchfab), <a class="text-celadon underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</p>
+      <p class="my-4">Characters: “FENWILLOW” by Atahan3D “Inosuke free fire original rig” by rocklee.ff and “Phoenix Flame Dancer - Image to 3D - Snapshapy” by Lucia Eriksen, Sketchfab, mounts and pets “xiuxian-clay-models” by gaojing-ops (GitHub), “Horse” by MAXDESIGN-3D (Sketchfab), <a class="text-celadon underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voices: VOICEVOX:九州そら, VOICEVOX:中部つるぎ.</p>
       <form method="dialog"><button class="btn-main w-full">Close</button></form>
     </dialog>
     <pre id="debug" class="pointer-events-none fixed top-2.5 left-2.5 z-10 bg-black/50 px-2.5 py-2 font-mono text-xs" hidden></pre>

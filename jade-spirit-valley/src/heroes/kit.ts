@@ -27,12 +27,20 @@ export class Stage {
     this.fx.burst(kind, p, { ...o, push: o.push && this.at(o.push, _p).sub(this.feet) });
   }
 
+  /** a phoenix that leaves this place; `push` in metres per second to the left, up and forward, `pitch` in degrees upwards */
+  bird(at: Vec, o: { size: number; life: number; push?: Vec; pitch?: number; beat?: number; wings?: boolean }) {
+    this.fx.bird(this.at(at, new THREE.Vector3()), { ...o, turn: _q.setFromEuler(_e.set((-(o.pitch ?? 0) * Math.PI) / 180, this.yaw, 0, 'YXZ')), push: o.push && this.at(o.push, _p).sub(this.feet) });
+  }
+
   shake(power: number) { this.kick(power); }
 }
 
 /** an effect at a moment of a clip, in seconds */
 export type Cue = readonly [at: number, run: (s: Stage) => void];
-export interface Strike { clip: string; next: number; swing: number[]; knock: number[]; push: readonly [from: number, to: number, speed: number]; cues: Cue[] }
+export interface Strike { clip: string; next: number; swing: number[]; knock: number[]; push: readonly [from: number, to: number, speed: number]; cues: Cue[]; /** as the last strike: goes back [from, to] these seconds as long as the player strikes */ again?: readonly [from: number, to: number] }
+/** where the camera is at a moment of an art: degrees around the hero with 0 in front, metres away, degrees above */
+export type Shot = readonly [at: number, around: number, away: number, above: number];
+export interface Art { label: string; /** path of its button */ icon?: string; clip: string; swing: number[]; cues: Cue[]; line?: string; shots?: readonly Shot[] }
 export interface Emote { label: string; clip: string; loop?: boolean; cues: Cue[]; eyes?: Eyes; mouth?: Mouth; lines?: string[]; /** when the line is spoken */ at?: number }
 
 /** Line ids for the moments a hero comments on. */
@@ -44,6 +52,8 @@ export interface Talk {
   places: Record<string, string>;
   /** next to the resident of Qingyun Peak */
   sage: string;
+  /** emotes that show boredom, by their place in the list */
+  fidgets: number[];
 }
 
 /** Everything that makes a hero different. One file per hero, see elf.ts and inosuke.ts. */
@@ -55,7 +65,8 @@ export interface Kit {
   /** light ribbons drawn while striking: a bone and the inner and outer edge of the ribbon in its space */
   ribbons: { bone: string; from: Vec; to: Vec }[];
   combo: Strike[];
-  art: { label: string; clip: string; swing: number[]; cues: Cue[] };
+  /** the first one has the big button */
+  arts: Art[];
   emotes: Emote[];
   step(s: Stage, foot: number, running: boolean): void;
   leap(s: Stage): void;

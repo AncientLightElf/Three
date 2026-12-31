@@ -3,10 +3,9 @@ import { G, TIER, glyph, picture } from './icons';
 
 const CELLS = 8;
 
-/** The round slots at the bottom: a tap uses the item, or picks it while the bag is open. Then the button that changes the hero, and the bag. */
+/** The round slots at the bottom: a tap uses the item, or picks it while the bag is open. Then the bag. */
 export class Hotbar {
   onPick?: (i: Item) => void;
-  onSwap?: () => void;
   onBag?: () => void;
   private bar = document.createElement('nav');
   private cells: HTMLElement[] = [];
@@ -16,10 +15,10 @@ export class Hotbar {
     b.id = 'hotbar'; b.setAttribute('aria-label', 'Quick items');
     b.className = 'fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-20 flex -translate-x-1/2 gap-2 off:invisible small:gap-1.5';
     b.innerHTML = Array.from({ length: CELLS }, (_, k) => `<button class="cell ${round} bg-black/50 ring-2 ring-white/25 ring-inset disabled:cursor-default ${k >= SLOTS.length ? 'narrow:hidden' : ''}"></button>`).join('')
-      + `<button id="t-swap" class="orb ${round}" aria-label="Switch hero" title="Switch hero (C)">${glyph(G.swap)}</button><button id="bag-open" class="orb ${round} ring-[#e8584a]" aria-label="Bag" title="Bag (B)">${glyph(G.pack)}</button>`;
+      + `<button id="bag-open" class="orb ${round} ring-[#e8584a]" aria-label="Bag" title="Bag (B)">${glyph(G.pack)}</button>`;
     this.cells = [...b.querySelectorAll<HTMLElement>('.cell')];
     this.cells.forEach((c, k) => { if (SLOTS[k]) c.onclick = () => this.onPick?.(SLOTS[k]); else (c as HTMLButtonElement).disabled = true; });
-    b.querySelector<HTMLElement>('#t-swap')!.onclick = () => this.onSwap?.(); b.querySelector<HTMLElement>('#bag-open')!.onclick = () => this.onBag?.();
+    b.querySelector<HTMLElement>('#bag-open')!.onclick = () => this.onBag?.();
     document.body.append(b); this.draw();
   }
 

@@ -3,9 +3,10 @@ import type { View } from '../ui/menu';
 import { isTouch } from './quality';
 
 /** what a hero can be asked to do; a number is an entry of its emote menu */
-export type Act = 'hit' | 'art' | 'chat' | number;
+export type Act = 'hit' | 'art' | 'art1' | 'art2' | 'art3' | 'chat' | number;
+const ARTS = ['art', 'art1', 'art2', 'art3'] as const, LETTERS = ['F', 'H', 'Y', 'U'];
 const MENUS: Record<string, View> = { KeyQ: 'quest', KeyO: 'shop', KeyK: 'info' };
-const ACTS: Record<string, Act> = { KeyJ: 'hit', KeyF: 'art', KeyE: 'chat', Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
+const ACTS: Record<string, Act> = { KeyJ: 'hit', KeyF: 'art', KeyH: 'art1', KeyY: 'art2', KeyU: 'art3', KeyE: 'chat', Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
 
 const from = (x: number, y: number) => `right:calc(var(--r) + ${x}px);bottom:calc(var(--b) + var(--lift) + ${y}px)`;
 
@@ -15,7 +16,6 @@ export class Input {
   readonly move = { x: 0, y: 0 };
   sprint = false;
   zoom = 0;
-  swapRequested = false;
   enabled = false;
   onMap?: () => void;
   onFast?: () => void;
@@ -33,6 +33,7 @@ export class Input {
   private jump = false;
   private keys = new Set<string>();
   private running = false;
+  private hitting = false;
   private touchMove = { x: 0, y: 0, sprint: false };
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -41,7 +42,6 @@ export class Input {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (!e.repeat) {
         if (e.code === 'Space') this.jump = true;
-        if (e.code === 'KeyC') this.swapRequested = true;
         if (e.code === 'KeyM') this.onMap?.();
         if (e.code === 'KeyN') this.onMute?.();
         if (e.code === 'KeyT') this.onFast?.();
@@ -58,12 +58,26 @@ export class Input {
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => { this.keys.clear(); this.hitting = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom += Math.sign(e.deltaY); }, { passive: false });
     this.bindSide(); this.bindMoves();
     if (isTouch) this.bindTouch();
     else this.bindMouse();
+  }
+
+  /** the attack is held down */
+  get held() { return this.enabled && (this.hitting || this.keys.has('KeyJ')); }
+
+  /** a button for every art beyond the one each hero has */
+  skills(list: { label: string; icon?: string }[]) {
+    const box = document.querySelector<HTMLElement>('#skills')!, at = [[], [94, 2], [150, 54], [182, 102]];
+    const first = document.querySelector('#t-art'); if (first) { first.innerHTML = glyph(list[0].icon ?? G.art, 'size-8'); first.ariaLabel = list[0].label; }
+    box.replaceChildren(...(list.length > 1 ? list.slice(isTouch ? 1 : 0) : []).map(({ label, icon }, k) => {
+      const i = isTouch ? k + 1 : k, b = document.createElement('button'); b.className = isTouch ? 'pad fixed size-11 idle:invisible' : 'pad relative! size-13'; b.ariaLabel = label; b.title = `${label} (${LETTERS[i]})`; b.dataset.art = String(i);
+      b.innerHTML = `${glyph(icon ?? G.art, 'size-7')}${isTouch ? '' : `<kbd class="absolute -top-1.5 -right-1 grid size-5 place-items-center rounded-sm bg-black/80 font-sans text-xs">${LETTERS[i]}</kbd>`}`; if (isTouch) b.style.cssText = from(at[i][0], at[i][1]);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.enabled) this.onAct?.(ARTS[i]); }); return b;
+    }));
   }
 
   /** entries of the emote menu for the current hero */
@@ -87,7 +101,8 @@ export class Input {
   private bindMoves() {
     const ui = document.createElement('div'); ui.id = 'moves'; ui.className = `idle:invisible ${isTouch ? 'contents' : 'fixed right-(--r) bottom-[calc(var(--b)+var(--lift)+14px)] flex gap-3'}`;
     ui.innerHTML = ([['t-run', 'Run (Shift)', G.run, 128, 116], ['t-mount', 'Mount (R)', G.horse, 76, 120], ['t-fly', 'Fly (X)', G.wing, 72, 172], ['t-pet', 'Pet (G)', G.paw, 16, 154]] as const).map(([id, label, icon, x, y]) => `<button id="${id}" class="orb ${isTouch ? 'fixed size-11' : 'size-13'} grid place-items-center rounded-full aria-pressed:bg-celadon aria-pressed:text-jade idle:invisible" ${isTouch ? `style="${from(x, y)}"` : ''} aria-label="${label.replace(/ \(.*/, '')}" title="${label}" aria-pressed="false">${glyph(icon)}</button>`).join('');
-    document.body.append(ui);
+    const arts = document.createElement('div'); arts.id = 'skills'; arts.className = `idle:invisible ${isTouch ? 'contents' : 'fixed right-(--r) bottom-[calc(var(--b)+var(--lift)+82px)] flex gap-3'}`;
+    document.body.append(ui, arts);
     const on = (id: string, f: () => void) => { ui.querySelector<HTMLElement>(id)!.onclick = () => { if (this.enabled) f(); }; };
     on('#t-run', () => { this.running = !this.running; this.press('t-run', this.running); }); on('#t-mount', () => this.onMount?.()); on('#t-fly', () => this.onFly?.()); on('#t-pet', () => this.onPet?.());
   }
@@ -114,7 +129,6 @@ export class Input {
   takeLook() { const { x, y } = this.look; this.look.x = this.look.y = 0; return { x, y }; }
   takeJump() { const j = this.jump; this.jump = false; return j; }
   takeZoom() { const z = this.zoom; this.zoom = 0; return z; }
-  takeSwap() { const s = this.swapRequested; this.swapRequested = false; return s; }
 
   private addLook(dx: number, dy: number, gain: number) {
     if (!this.enabled) return;
@@ -125,8 +139,8 @@ export class Input {
   private bindMouse() {
     const c = this.canvas;
     let drag = false;
-    c.addEventListener('mousedown', (e) => { drag = true; if (!this.enabled) return; if (document.pointerLockElement !== c) this.lock(); else if (e.button < 3) this.onAct?.(e.button === 2 ? 'art' : 'hit'); });
-    addEventListener('mouseup', () => (drag = false));
+    c.addEventListener('mousedown', (e) => { drag = true; if (!this.enabled) return; if (document.pointerLockElement !== c) this.lock(); else if (e.button < 3) { this.hitting = e.button === 0; this.onAct?.(e.button === 2 ? 'art' : 'hit'); } });
+    addEventListener('mouseup', () => (drag = this.hitting = false));
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === c || drag) this.addLook(e.movementX, e.movementY, 0.0022);
     });
@@ -148,7 +162,8 @@ export class Input {
     const press = (id: string, f: () => void) =>
       ui.querySelector(id)!.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.enabled) f(); });
     press('#t-jump', () => (this.jump = true));
-    press('#t-hit', () => this.onAct?.('hit'));
+    press('#t-hit', () => { this.hitting = true; this.onAct?.('hit'); });
+    for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (p) => { if ((p.target as Element | null)?.closest?.('#t-hit')) this.hitting = false; });
     press('#t-art', () => this.onAct?.('art'));
     const rest = () => { stick.style.translate = `calc(var(--l) + 130px) calc(100dvh - var(--b) - var(--lift) - 108px)`; knob.style.translate = '0 0'; stick.classList.remove('held', 'sprint'); };
     rest();

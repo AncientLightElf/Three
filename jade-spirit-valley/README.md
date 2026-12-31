@@ -22,7 +22,9 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | Shift | dorong stick sampai ujung | sprint |
 | Space | tombol lompat | lompat / naik di air |
 | Klik kiri / J | tombol pedang besar | serang, tekan berulang untuk 4 jurus beruntun |
-| Klik kanan / F | tombol yin-yang | jurus panjang: Spirit Art (elf), Wild Rampage (Inosuke) |
+| Klik kanan / F | tombol yin-yang | jurus pertama: Spirit Art (elf), Wild Rampage (Inosuke), Phoenix Dance (Phoenix) |
+| H, Y, U | tiga tombol di sekitar serangan | jurus lain milik Phoenix: Flame Phoenix, Fire Lotus, Meteor Rain |
+| tahan serangan | tahan tombol pedang | Phoenix: Unlimited Kick terus selama ditahan (setelah pukulan, tendangan, sapuan, dan salto) |
 | 1–6 | menu wajah | emote sesuai hero; Dance berhenti kalau ditekan lagi |
 | B / I | ikon backpack | bag: item, equipment, status, dan preview hero |
 | (klik saat kursor bebas) | slot bulat di bawah | pakai item langsung |
@@ -30,7 +32,6 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | E | menu wajah | ngobrol sesuai waktu dan tempat |
 | P | tombol orang | party |
 | V | tombol mic | mikrofon party hidup/mati |
-| C | tombol ganti | ganti karakter (elf / Inosuke) |
 | Scroll | – | jarak kamera |
 | Shift | tombol lari (sekali tekan tetap lari) | lari |
 | R | ikon kuda | naik/turun mount; di air dalam otomatis berganti ke mount air |
@@ -45,7 +46,7 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 
 Grafis dipilih di layar loading (Low, Medium, High, Ultra) dan diingat. Awalnya High di semua perangkat, dan turun ke Low kalau game dua kali berturut-turut ditutup paksa oleh sistem. Resolusi HP naik sampai 2x ukuran CSS dan turun sendiri kalau fps di bawah 32.
 
-Parameter URL: `?q=low|medium|high|ultra`, `?t=17.6` (jam mulai), `?char=inosuke`, `?debug` (fps), `?warm` (dengan `?test`: siapkan shader dan mesh seperti di game), `?fixed` (matikan resolusi dinamis), `?showcase` (tebing karst dan pohon persik di sekitar danau spawn).
+Parameter URL: `?q=low|medium|high|ultra`, `?t=17.6` (jam mulai), `?char=inosuke` atau `?char=phoenix`, `?debug` (fps), `?warm` (dengan `?test`: siapkan shader dan mesh seperti di game), `?fixed` (matikan resolusi dinamis), `?showcase` (tebing karst dan pohon persik di sekitar danau spawn).
 
 ## Isi dunia
 
@@ -69,16 +70,17 @@ src/
                      gugur), stones, elven, ambience, showcase, qingyun,
                      landmarks (bangunan), cave, effects, lights, backdrop, colliders
   net/party.ts       party: koneksi antar pemain, posisi, suara
-  heroes/            satu file per hero: elf.ts, inosuke.ts (jurus, emote, efek, dialog); kit.ts (tipe),
+  heroes/            satu file per hero: elf.ts, inosuke.ts, phoenix.ts (jurus, emote, efek, dialog); kit.ts (tipe),
                      actor.ts (menjalankan kit), trail.ts (jejak senjata)
   fx/                spells.ts: semua efek dalam 2 draw call
   game/              inventory, journey (quest, EXP, gold, mount, pet), craft (resep, fasilitas, hasil tebang dan tambang)
-  player/            character (animasi), player (fisika), camera, face, voice
+  player/            character (animasi), sway (rambut dan kain), player (fisika), camera, face, voice
   style.css          Tailwind CSS 4: warna, varian, dan komponen UI bersama
   ui/                lobby, HUD (minimap, ring status, hotbar), peta, menu portal, bag
 public/assets/
   heroes/elf/        elf.glb, elf_voice.mp3, elf_lines.json (teks Jepang, romaji, Inggris)
   heroes/inosuke/    inosuke.glb
+  heroes/phoenix/    phoenix.glb, phoenix_voice.mp3, phoenix_lines.json
   models/architecture/  models/nature/  models/showcase/  models/qingyun/
   textures/          PBR: *_diff, *_nor, *_arm (AO, roughness, height)
   terrain/           height, shadow, mask, farm, flow, layout.json
@@ -91,7 +93,7 @@ tools/               generator aset (Python/Blender) dan tes browser
 
 ## Aset
 
-Daftar lengkap dan lisensi: [docs/ASSETS.md](docs/ASSETS.md). Tiga hal penting: `elf.glb` (CC BY 4.0) wajib atribusi, suaranya wajib kredit **VOICEVOX:九州そら**, dan karakter Inosuke milik Demon Slayer / Free Fire sehingga **jangan dipakai untuk rilis publik**.
+Daftar lengkap dan lisensi: [docs/ASSETS.md](docs/ASSETS.md). Tiga hal penting: `elf.glb` dan `phoenix.glb` (CC BY 4.0) wajib atribusi, suaranya wajib kredit **VOICEVOX:九州そら** dan **VOICEVOX:中部つるぎ**, dan karakter Inosuke milik Demon Slayer / Free Fire sehingga **jangan dipakai untuk rilis publik**.
 
 Untuk mengganti aset dengan hasil unduhan (misalnya Poly Haven, CC0), timpa file dengan nama yang sama: tekstur ke `public/assets/textures/`, bangunan ke `public/assets/models/architecture/`, tanaman dan batu ke `public/assets/models/nature/`. Nama material di GLB harus tetap (`wood`, `stone`, `roof`, `leaf`, `bark`, `rock`, …).
 
@@ -136,7 +138,9 @@ cd android && ./gradlew assembleRelease
 
 ## Akun dan database
 
-Pemain mendaftar dengan username dan password di layar loading (email dan tanggal lahir opsional). Yang disimpan di spreadsheet: login terakhir, koordinat terakhir, tempat yang sudah di-unlock (pernah didatangi), equipment, title, point, Lv, Exp, dan Gold. Isi tas dan hero terakhir disimpan di perangkat pemain. Panel di kiri atas layar menampilkan username, LV, title, HP, MP, Hungry, Thirsty, EXP, Gold, dan Point; HP, MP, Hungry, dan Thirsty hanya ada di game (`VITALS` di `src/ui/hud.ts`). Tanpa akun game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
+Pemain mendaftar dengan username dan password di layar loading (email dan tanggal lahir opsional). Yang disimpan di spreadsheet: login terakhir, koordinat terakhir, tempat yang sudah di-unlock (pernah didatangi), equipment, title, point, Lv, Exp, dan Gold.
+
+**Satu akun, satu hero.** Pilihan pertama gratis, ganti hero 100.000 gold (dipotong di game, `CHANGE` di `src/ui/lobby.ts`). Hero tiap akun disimpan di Script Properties (`hero <UID>`), bukan di sheet, sehingga sama di semua perangkat. Server versi lama tetap jalan, tetapi pilihan hero hanya tersimpan di perangkat. Isi tas dan hero terakhir disimpan di perangkat pemain. Panel di kiri atas layar menampilkan username, LV, title, HP, MP, Hungry, Thirsty, EXP, Gold, dan Point; HP, MP, Hungry, dan Thirsty hanya ada di game (`VITALS` di `src/ui/hud.ts`). Tanpa akun game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
 
 Game tidak menyentuh spreadsheet, hanya bicara dengan `server/Code.gs` (Google Apps Script yang menempel di spreadsheet). Selama `api` di `public/account.json` kosong, tombol Register dan Log in tidak muncul.
 
@@ -178,7 +182,7 @@ npm run build && npm run preview -- --port 4199
 npm run check
 ```
 
-Butuh Playwright. Menguji gerak, lompat, tabrakan, gua, jembatan, dermaga, renang, portal, peta, jurus kedua hero, tas, penanda arah, dan touch.
+Butuh Playwright. Menguji gerak, lompat, tabrakan, gua, jembatan, dermaga, renang, portal, peta, jurus semua hero, tas, penanda arah, dan touch.
 
 `node tools/check/account.mjs <url>` menguji login, simpan, offline, dan keluar dengan `Code.gs` yang dijalankan di memori.
 

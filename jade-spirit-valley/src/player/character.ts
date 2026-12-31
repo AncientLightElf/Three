@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/assets';
 import { Face } from './face';
+import { Sway } from './sway';
 
 type Clip = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
 const NAMES: Clip[] = ['idle', 'walk', 'run', 'jump', 'fall', 'land'];
@@ -29,6 +30,7 @@ export class Character {
   private blend = 0;
   face?: Face;
   private own?: THREE.Material;
+  private sway?: Sway;
 
   /** `copy`: another body of a hero that is already in use */
   static async load(assets: Assets, name: string, copy = false) {
@@ -42,7 +44,7 @@ export class Character {
     const face = scene.getObjectByName('Face');
     if (face instanceof THREE.Mesh && copy) c.own = face.material = (face.material as THREE.Material).clone();
     if (face instanceof THREE.Mesh) c.face = new Face(face);
-    c.root.add(scene);
+    c.root.add(scene); c.sway = new Sway(c.root);
     c.mixer = new THREE.AnimationMixer(scene);
     for (const n of NAMES) {
       const clip = animations.find((a) => a.name === n);
@@ -64,6 +66,7 @@ export class Character {
   can(name: string) { return this.moves.has(name); }
   get move() { return this.cur?.getClip().name; }
   get moveTime() { return this.cur?.time ?? 0; }
+  seek(time: number) { if (this.cur) this.cur.time = time; }
 
   /** play a gesture once (or in a loop) on top of locomotion; it fades out by itself */
   play(name: string, loop = false) {
@@ -113,6 +116,7 @@ export class Character {
     this.face?.update(dt);
     this.mixer.update(dt);
     if (this.sit) this.ride();
+    this.sway?.update(dt);
   }
 
   /** thighs around the animal, shins down, toes ahead */

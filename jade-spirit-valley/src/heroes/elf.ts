@@ -27,7 +27,7 @@ export const elf: Kit = {
       [1.05, (s) => { s.shake(0.5); s.mark('ring', [0, 0, 1.2], { size: 5, life: 0.9, color: JADE }); s.mark('ring', [0, 0, 1.2], { size: 3, life: 0.7, color: GOLD, delay: 0.1 }); s.mark('pillar', [0, 0, 1.4], { size: 6, life: 0.8, color: JADE }); s.burst('dust', [0, 0.1, 1.2], { n: 14, size: 0.5, life: 1, color: [0.6, 0.56, 0.46], speed: 3.5, up: 0.3 }); s.burst('glow', [0, 0.3, 1.2], { n: 26, size: 0.07, life: 1.6, color: JADE, speed: 3.6, up: 1.4, gravity: 0.8 }); }],
       [1.1, petals(26, PETAL, 2)]] },
   ],
-  art: { label: 'Spirit Art', clip: 'form', swing: [0.6, 0.9, 1.2, 1.5, 1.9, 2.4, 3.5, 4.8, 5.1], cues: [
+  arts: [{ label: 'Spirit Art', clip: 'form', swing: [0.6, 0.9, 1.2, 1.5, 1.9, 2.4, 3.5, 4.8, 5.1], cues: [
     [0.15, (s) => s.mark('array', [0, 0, 0], { size: 4.2, life: 7, color: JADE, dir: 0.45 })],
     ...[0.65, 0.95, 1.25, 1.55].map((t, i): Cue => [t, (s) => s.mark('slash', [0, 1.2, 0.35], { size: 1.35, life: 0.45, color: i % 2 ? MOON : JADE, dir: i % 2 ? -1 : 1, tilt: [0, i % 2 ? -70 : 70] })]),
     [2, (s) => { s.mark('slash', [0, 1.6, 0], { size: 2, life: 0.7, color: MOON }); petals(24)(s); }],
@@ -35,7 +35,7 @@ export const elf: Kit = {
     [3.7, (s) => { s.shake(0.25); s.mark('slash', [0, 0.25, 0], { size: 2.7, life: 0.6, color: JADE }); s.mark('ring', [0, 0, 0], { size: 4, life: 0.8, color: JADE }); s.burst('dust', [0, 0.1, 0], { n: 12, size: 0.45, life: 0.9, color: [0.6, 0.56, 0.46], speed: 3, up: 0.25, spread: 0.8 }); }],
     [4.8, (s) => s.mark('slash', [0, 1.9, 0], { size: 1.9, life: 0.5, color: GOLD })],
     [5.15, (s) => s.mark('slash', [0, 1.9, 0], { size: 2.2, life: 0.5, color: JADE })],
-    [5.45, (s) => { s.shake(0.4); s.mark('ring', [0, 0, 0], { size: 7, life: 1.2, color: GOLD }); s.mark('pillar', [0, 0, 0], { size: 9, life: 1.1, color: JADE }); petals(40, PETAL, 2.4)(s); }]] },
+    [5.45, (s) => { s.shake(0.4); s.mark('ring', [0, 0, 0], { size: 7, life: 1.2, color: GOLD }); s.mark('pillar', [0, 0, 0], { size: 9, life: 1.1, color: JADE }); petals(40, PETAL, 2.4)(s); }]] }],
   emotes: [
     { label: 'Dance', clip: 'dance', loop: true, eyes: 'soft', mouth: 'smile', lines: ['dance1', 'dance2', 'dance3'], at: 0.5, cues: [
       [0.1, (s) => s.mark('bloom', [0, 0, 0], { size: 2.4, life: 2.4, color: PINK })], ...[0.7, 1.5, 2.3, 3.1, 3.9].map((t): Cue => [t, petals(9, PETAL, 1.6)]), [2.5, (s) => s.mark('bloom', [0, 0, 0], { size: 2.6, life: 2.3, color: MOON })]] },
@@ -53,6 +53,6 @@ export const elf: Kit = {
   land(s, force) { s.mark('ring', [0, 0, 0], { size: 1.4 + force * 2.4, life: 0.6, color: MOON }); if (force > 0.6) s.mark('array', [0, 0, 0], { size: 2.4, life: 1.1, color: JADE, dir: 1.2 }); },
   talk: {
     strike: ['hit1', 'hit2', 'hit3', 'hit4'], win: ['win1', 'win2', 'win3'], idle: ['idle1', 'idle2', 'idle3'], chat: [['idle1', 'idle2', 'idle3'], ['hair1', 'shy3', 'tease3'], ['day', 'win3']],
-    places: { 'East Bay Harbor': 'sea', 'Fire Mountain': 'volcano', 'Jade Village': 'village', Aldermoor: 'village', 'Qingyun Peak': 'peak' }, sage: 'emperor',
+    places: { 'East Bay Harbor': 'sea', 'Fire Mountain': 'volcano', 'Jade Village': 'village', Aldermoor: 'village', 'Qingyun Peak': 'peak' }, sage: 'emperor', fidgets: [1, 3, 4],
   },
 };
