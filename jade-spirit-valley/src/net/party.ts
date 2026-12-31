@@ -1,8 +1,8 @@
 import type { Soundscape } from '../core/audio';
 
-/** metres a voice carries when it is not sent to the whole party */
+/** metres a voice carries when it is not sent to everybody */
 export const NEAR = 50;
-/** nobody hears you, only party members close by do, or the whole party does */
+/** nobody hears you, only players close by do, or everybody does */
 export type Mode = 'off' | 'near' | 'party';
 export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; vy: number; grounded: boolean; swimming: boolean; hero: string; move: string; moveTime: number; /** '' without one */ ride: string; pet: string }
 export interface Meeting { error?: string; code?: string; members?: { tab: string; name: string }[]; mail?: { from: string; data: string }[] }
@@ -15,8 +15,13 @@ interface Host {
   sound: Soundscape;
 }
 interface Note { turn: string; type: 'offer' | 'answer'; sdp: string }
+interface Postcard { type: 'pose'; pose: string }
 
-const PROBLEMS: Record<string, string> = { no_party: 'No party has that code.', full: 'That party is full.', wait: 'Too many attempts. Try again in a few minutes.', signed_out: 'Your session has ended. Log in again.', moved: 'You joined this party on another device.' };
+const PROBLEMS: Record<string, string> = { signed_out: 'Your session has ended. Log in again.', moved: 'You are playing on another device.' };
+/** open to everybody who is online; the next one is used when all seats are taken (SEATS in server/Code.gs) */
+const WORLDS = [...'ABCDEFGHJKLM'].map((c) => `WORLD${c}`);
+/** ms without a direct connection until positions go through the account server instead, and the pause between two of them */
+const PATIENCE = 14000, RELAY = 2000, LETTERS = 6;
 const TICK = 100, REDIAL = 20000, MODES: Mode[] = ['off', 'near', 'party'];
 const id = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 const near = (a: Pose, b: Pose) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -33,13 +38,17 @@ export function readPose(data: unknown): { pose: Pose; mode: Mode } | undefined 
 }
 export const writePose = (p: Pose, mode: Mode) => JSON.stringify([...[p.x, p.y, p.z, p.yaw, p.speed, p.vy, p.moveTime].map((n) => Math.round(n * 100) / 100), +p.grounded, +p.swimming, p.hero, p.move, MODES.indexOf(mode), p.ride, p.pet]);
 
-/** Another member of the party and the direct connection to them. */
+/** Another player and the direct connection to them. */
 export class Mate {
   readonly tab: string;
   readonly name: string;
   pose?: Pose;
   mode: Mode = 'off';
   connected = false;
+  /** no direct connection: seen with a delay, not heard */
+  relayed = false;
+  /** when the last connection details went out; a postcard must not replace them before they are read */
+  wrote = -1e9;
   speaking = false;
   muted = false;
   pc?: RTCPeerConnection;
@@ -50,6 +59,7 @@ export class Mate {
   since = 0;
   readonly started = performance.now();
   ears?: { source: MediaStreamAudioSourceNode; gain: GainNode; pan: StereoPannerNode; meter: AnalyserNode; pump: HTMLAudioElement };
+  get here() { return this.connected || this.relayed; }
   constructor(tab: string, name: string) { this.tab = tab; this.name = name; }
 
   hangUp() {
@@ -59,11 +69,13 @@ export class Mate {
 }
 
 /**
- * Up to four players who see and hear each other. The account server only introduces them;
+ * Players who see and hear each other: everybody online who fits into the same world. The account server only introduces them;
  * positions and voices then travel directly between the players (WebRTC).
  */
 export class Party {
   code = '';
+  /** the player is on another device; meeting again there is up to them */
+  moved = false;
   mode: Mode = 'off';
   mates: Mate[] = [];
   onChange?: () => void;
@@ -77,13 +89,25 @@ export class Party {
 
   constructor(host: Host) { this.host = host; addEventListener('pagehide', () => this.leave()); }
 
-  /** without a code a new party is made; resolves to what went wrong, or to nothing */
-  async join(code = ''): Promise<string | undefined> {
-    if (this.code) this.leave();
-    this.tab = id();
-    let r: Meeting;
-    try { r = await this.host.ask({ tab: this.tab, code }); } catch { return 'The server could not be reached. Check your connection.'; }
-    if (r.error || !r.code) return PROBLEMS[r.error ?? ''] ?? 'Something went wrong. Please try again.';
+  /** the first world with a free seat; false when there is none or no connection */
+  async join() {
+    const tab = this.begin();
+    try {
+      for (const code of WORLDS) {
+        let r = await this.host.ask({ tab, code, again: true });
+        if (r.error === 'moved') r = await this.host.ask({ tab, code }); // the seat of an earlier visit
+        if (tab !== this.tab) return false;
+        if (r.code) { this.settle(r, tab); return true; }
+        if (r.error !== 'full') return false;
+      }
+    } catch { /* tried again later */ }
+    return false;
+  }
+
+  private begin() { if (this.code) this.leave(); this.moved = false; return (this.tab = id()); }
+
+  private settle(r: Meeting, tab: string) {
+    if (tab !== this.tab || !r.code) return;
     this.code = r.code; this.host.sound.background = true; this.host.sound.start();
     this.timer = setInterval(() => this.tick(), TICK);
     this.meet(r); void this.keepMeeting(this.tab);
@@ -117,18 +141,25 @@ export class Party {
   private async keepMeeting(tab: string) {
     let failures = 0;
     while (this.code && this.tab === tab) {
-      const now = performance.now(), busy = Object.keys(this.outbox).length > 0 || this.mates.some((m) => !m.connected && now - m.since < 60000);
-      if (!Object.keys(this.outbox).length) await new Promise<void>((r) => { const t = setTimeout(r, failures ? 5000 : busy ? 2000 : 8000); this.wake = () => { clearTimeout(t); r(); }; });
+      const now = performance.now(), busy = Object.keys(this.outbox).length > 0 || this.mates.some((m) => !m.connected && (m.relayed || now - m.since < 60000));
+      if (!Object.keys(this.outbox).length) await new Promise<void>((r) => { const t = setTimeout(r, failures ? 5000 : busy ? RELAY : 6000); this.wake = () => { clearTimeout(t); r(); }; });
       if (!this.code || this.tab !== tab) return;
-      const mail = this.outbox; this.outbox = {};
+      this.postcards();
+      const all = Object.entries(this.outbox), mail = Object.fromEntries(all.slice(0, LETTERS)); this.outbox = Object.fromEntries(all.slice(LETTERS));
       try {
         const r = await this.host.ask({ tab, code: this.code, again: true, mail });
         if (!this.code || this.tab !== tab) return;
         failures = 0;
-        if (r.error && r.error in PROBLEMS && r.error !== 'wait') { this.end(); this.onNotice?.(PROBLEMS[r.error]); return; }
+        if (r.error && ['full', 'no_party', 'signed_out', 'moved'].includes(r.error)) { this.moved = r.error === 'moved'; this.end(); if (r.error in PROBLEMS) this.onNotice?.(PROBLEMS[r.error]); return; }
         this.meet(r);
       } catch { failures++; this.outbox = { ...mail, ...this.outbox }; await new Promise((r) => setTimeout(r, 3000)); }
     }
+  }
+
+  /** whoever cannot be reached directly at least sees where everybody is */
+  private postcards() {
+    const now = performance.now();
+    for (const m of this.mates) if (!m.connected && now - m.started > PATIENCE && now - m.wrote > 3 * RELAY && !this.outbox[m.tab]) this.outbox[m.tab] = JSON.stringify({ type: 'pose', pose: writePose(this.host.pose(), 'off') } satisfies Postcard);
   }
 
   /** members stand in the order they came; whoever came later calls the ones before */
@@ -153,7 +184,7 @@ export class Party {
 
   private wire(m: Mate, c: RTCDataChannel) {
     m.channel = c;
-    c.onopen = () => { if (m.channel === c) { m.connected = true; this.onChange?.(); } };
+    c.onopen = () => { if (m.channel === c) { m.connected = true; m.relayed = false; this.onChange?.(); } };
     c.onclose = () => { if (m.channel === c) { m.hangUp(); this.wake?.(); this.onChange?.(); } };
     c.onmessage = (e) => { const r = readPose(e.data); if (r && m.channel === c) { const changed = r.mode !== m.mode; m.pose = r.pose; m.mode = r.mode; if (changed) this.onChange?.(); } };
   }
@@ -166,7 +197,8 @@ export class Party {
   }
 
   private async read(m: Mate, data: string) {
-    const n = JSON.parse(data) as Note;
+    const n = JSON.parse(data) as Note | Postcard;
+    if (n.type === 'pose') { const r = readPose(n.pose); if (r && !m.connected) { m.pose = r.pose; m.relayed = true; this.onChange?.(); } return; }
     if (n.type === 'answer') { if (n.turn === m.turn && m.pc?.signalingState === 'have-local-offer') await m.pc.setRemoteDescription({ type: 'answer', sdp: n.sdp }); return; }
     const pc = this.open(m, n.turn);
     pc.ondatachannel = (e) => this.wire(m, e.channel);
@@ -182,7 +214,7 @@ export class Party {
     if (pc.iceGatheringState !== 'complete') await new Promise<void>((r) => { setTimeout(r, 2500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') r(); }; });
     if (m.pc !== pc || !pc.localDescription) return;
     const { type, sdp } = pc.localDescription;
-    this.outbox[m.tab] = JSON.stringify({ turn: m.turn, type, sdp }); this.wake?.();
+    m.wrote = performance.now(); this.outbox[m.tab] = JSON.stringify({ turn: m.turn, type, sdp }); this.wake?.();
   }
 
   private listen(m: Mate, track: MediaStreamTrack) {

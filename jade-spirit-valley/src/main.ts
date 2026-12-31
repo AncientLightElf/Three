@@ -170,6 +170,7 @@ async function boot() {
       ask: (r) => account.meet(r), ice: () => account.ice, facing: () => orbit.yaw, sound,
       pose: () => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, speed: player.travel, vy: player.motion.vy, grounded: player.motion.grounded, swimming: player.motion.swimming, hero: KITS[hero].id, move: heroes[hero].move ?? '', moveTime: heroes[hero].moveTime, ride: owner.ride, pet: owner.pet }),
     }), guests = new Guests(scene, assets, KITS, spells, floor), company = new PartyPanel(party, account, () => player.p);
+    company.onGo = ({ pose }) => { if (pose) void hud.flash(() => { player.place(pose.x + 1.6, pose.z + 1.6, pose.yaw, pose.y + 0.3); orbit.yaw = pose.yaw + Math.PI; orbit.snap(player.eye); }); };
     party.onNotice = (text) => hud.say(text);
     hud.onMap = menu.onToggle = craft.onToggle = bag.onToggle = company.onToggle = pause;
     input.onParty = () => company.toggle();
@@ -281,6 +282,7 @@ async function boot() {
     const frame = (now: number) => {
       const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now;
       if (entered) for (let left = dt; left > 1e-5; left -= 1 / 30) step(Math.min(left, 1 / 30));
+      if (entered) company.seek();
       if (input.enabled) account.tick(dt, snapshot);
       renderer.info.autoReset = false; renderer.info.reset();
       draw(dt);

@@ -1,4 +1,4 @@
-// usage: node tools/check/party.mjs <url> [screenshot prefix]   two players in two browsers: meet, see, hear, part; server/Code.gs in memory
+// usage: node tools/check/party.mjs <url> [screenshot prefix]   PART=party|world runs one part   players in separate browsers: meet, see, hear, part; server/Code.gs in memory
 import { createRequire } from 'node:module';
 import { appsScript } from './apps-script.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -8,25 +8,40 @@ const [, , url, shots] = process.argv, server = appsScript(), api = 'https://scr
 // the fake microphone beeps; real addresses instead of mDNS names, which a container cannot resolve
 const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'];
 const b = await chromium.launch({ args });
-const player = async (name, char) => {
+const player = async (name, char, blocked = false) => {
   const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, permissions: ['microphone'] }), p = await ctx.newPage(), { token } = server.post({ do: 'register', uname: name, key: 'k'.repeat(43) });
   p.on('pageerror', (e) => ok(`no page error (${name})`, false, e.message)); p.on('console', (m) => { if (m.type() === 'warning' && /^(party|guest)/.test(m.text())) console.log(name, m.text()); });
   await ctx.route('**/account.json', (r) => r.fulfill({ json: { api, ice: [] } }));
   await ctx.route(api, (r) => r.fulfill({ json: server.post(r.request().postData()), headers: { 'access-control-allow-origin': '*' } }));
+  if (blocked) await ctx.addInitScript(() => { const R = RTCPeerConnection; window.RTCPeerConnection = function (c) { return new R({ ...c, iceTransportPolicy: 'relay' }); }; }); // a network that lets no direct connection through
   await ctx.addInitScript((k) => localStorage.setItem('account', k), JSON.stringify({ token, name }));
   await p.goto(`${url}?test&q=low&char=${char}`); await p.waitForFunction(() => document.title === 'ready', null, { timeout: 70000 });
   await p.evaluate(() => { window.run = (s) => { for (let i = 0; i < s * 30; i++) window.game.step(1 / 30); }; });
   return p;
 };
-const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'elf')]);
 const until = (p, f, arg, timeout = 20000) => p.waitForFunction(f, arg, { timeout, polling: 100 }).then(() => true, () => false);
 const place = (p, dx) => p.evaluate((dx) => { const { player, hf, orbit } = window.game, [x, z] = hf.layout.medieval; player.place(x + dx, z + 60, 0); window.run(0.1); orbit.yaw = 0; }, dx);
+const { PART } = process.env;
+if (PART !== 'party') {
+  const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'elf', true)]), t0 = Date.now(), all = [ann, ben, cat];
+  await place(ann, 0); await place(ben, 4); await place(cat, 8);
+  await ann.evaluate(() => window.game.company.seek()); await until(ann, () => window.game.party.code); await Promise.all([ben, cat].map((p) => p.evaluate(() => window.game.company.seek())));
+  const met = (name) => { const m = window.game.party.mates.find((m) => m.name === name); return !!m?.connected && !!m.pose; };
+  ok('players online meet without a code', (await Promise.all([until(ann, met, 'Ben', 30000), until(ben, met, 'Ann', 30000)])).every(Boolean), `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const far = (name) => { window.run(0.1); const m = window.game.party.mates.find((m) => m.name === name), g = m && window.game.guests.all.get(m.tab); return !!m?.relayed && !!g?.body; };
+  ok('without a direct connection they still see each other', (await Promise.all([until(ann, far, 'Cat', 50000), until(cat, far, 'Ann', 50000)])).every(Boolean), `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await place(cat, 20); ok('and where the other walks', await until(ann, () => { window.run(0.2); const g = [...window.game.guests.all.values()].find((g) => g.mate.name === 'Cat'); return Math.abs(g.p.x - window.game.hf.layout.medieval[0] - 20) < 1; }, null, 20000));
+  await ann.evaluate(() => window.game.company.toggle(true)); ok('the panel shows everybody, and asks for no code', await ann.evaluate(() => document.querySelectorAll('#party li').length === 3)); if (shots) await ann.screenshot({ path: `${shots}online.png` });
+  await place(ben, 40); await until(ann, () => Math.abs(window.game.party.mates.find((m) => m.name === 'Ben').pose.x - window.game.hf.layout.medieval[0] - 40) < 1);
+  await ann.click('#party [aria-label="Go to Ben"]'); ok('go to takes one there', await until(ann, () => Math.abs(window.game.player.p.x - window.game.hf.layout.medieval[0] - 40) < 4));
+  await ben.evaluate(() => window.game.company.toggle(true)); await ben.uncheck('#party .meets'); ok('meeting can be turned off', await until(ann, () => !window.game.party.mates.some((m) => m.name === 'Ben')) && (await ben.evaluate(() => { window.game.company.seek(); return !window.game.party.code; })));
+  await Promise.all(all.map((p) => p.context().close()));
+}
+if (PART !== 'world') {
+const [ann, ben, cat] = await Promise.all([player('Ann', 'elf'), player('Ben', 'inosuke'), player('Cat', 'elf')]);
 await place(ann, 0); await place(ben, 4);
 
-await ann.evaluate(() => window.game.company.toggle(true)); await ann.click('#party .create'); ok('a party has a code', await until(ann, () => /^[A-Z2-9]{6}$/.test(document.querySelector('#party .code').textContent)));
-const code = await ann.textContent('#party .code');
-await ben.evaluate(() => window.game.company.toggle(true)); await ben.fill('#party [name=code]', 'AAAAAA'); await ben.click('#party .join'); ok('an unknown code is refused', await until(ben, () => document.querySelector('#party [role=alert]').textContent === 'No party has that code.'));
-await ben.fill('#party [name=code]', code.toLowerCase()); const t0 = Date.now(); await ben.click('#party .join');
+await ann.evaluate(() => { window.game.company.toggle(true); window.game.company.seek(); }); await until(ann, () => window.game.party.code); const code = await ann.evaluate(() => window.game.party.code), t0 = Date.now(); await ben.evaluate(() => { window.game.company.toggle(true); window.game.company.seek(); });
 const met = () => window.game.party.mates[0]?.connected && !!window.game.party.mates[0].pose;
 ok('both are connected', (await until(ben, met, null, 30000)) && (await until(ann, met)), `${((Date.now() - t0) / 1000).toFixed(1)} s`);
 await ann.evaluate(() => { window.run(0.2); window.game.render(); }); ok('the panel shows how far away', /Ben\d+ m away/.test(await ann.evaluate(() => document.querySelector('#party ul').textContent)), await ann.evaluate(() => document.querySelector('#party ul').textContent)); if (shots) await ann.screenshot({ path: `${shots}panel.png` });
@@ -50,9 +65,10 @@ await ann.evaluate(() => { window.game.party.mates[0].muted = true; }); ok('a me
 await ben.keyboard.press('v'); ok('switching off releases the microphone', (await until(ben, () => window.game.party.mode === 'off' && !window.game.party.mates[0].sending)) && (await hears(ann, false)));
 await place(ben, 20); await ben.evaluate(() => window.game.party.speak('near')); await ben.waitForTimeout(500); ok('heard again after coming back', await hears(ann, true));
 
-await cat.evaluate((code) => window.game.party.join(code), code); const both = () => window.game.party.mates.length === 2 && window.game.party.mates.every((m) => m.connected && m.pose);
+await cat.evaluate(() => window.game.party.join()); const both = () => window.game.party.mates.length === 2 && window.game.party.mates.every((m) => m.connected && m.pose);
 ok('a third member reaches both', (await Promise.all([ann, ben, cat].map((p) => until(p, both, null, 30000)))).every(Boolean)); await cat.evaluate(() => window.game.party.leave());
 ok('and leaves the other two together', await until(ann, () => window.game.party.mates.length === 1 && window.game.party.mates[0].connected));
 await ben.evaluate(() => window.game.party.leave());
 ok('leaving removes the hero and frees the seat', (await until(ann, () => { window.run(0.05); return window.game.party.mates.length === 0 && window.game.guests.all.size === 0; })) && server.post({ do: 'party', token: (await ann.evaluate(() => JSON.parse(localStorage.getItem('account')).token)), tab: await ann.evaluate(() => window.game.party.tab), code, again: true }).members.length === 1);
+}
 await b.close(); console.log(bad ? `${bad} FAILED` : 'ALL OK'); process.exit(bad ? 1 : 0);

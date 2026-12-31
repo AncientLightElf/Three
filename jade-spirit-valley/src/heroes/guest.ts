@@ -11,13 +11,14 @@ import { Trail } from './trail';
 const DRAWN = 260, EFFECTS = 60;
 const SILENT = { swing() {}, knock() {}, chime() {} } as unknown as Soundscape;
 
-/** The hero of another party member, moved by what that player sends ten times a second. */
+/** The hero of another player, moved by what that player sends ten times a second. */
 class Guest {
   readonly p = new THREE.Vector3();
   body?: { hero: string; c: Character; kit: Kit; trail: Trail; clips: Map<string, { cues: Cue[]; loop: boolean }> };
   private loading = '';
   private yaw = 0;
   private motion: Motion = { speed: 0, grounded: true, swimming: false, vy: 0, jumped: false, landed: false };
+  private speed = 0;
   private placed = false;
   private move = '';
   private moveTime = 0;
@@ -25,7 +26,7 @@ class Guest {
   private stage: Stage;
   private with: Companions;
 
-  constructor(readonly mate: Mate, private scene: THREE.Scene, private assets: Assets, private kits: Kit[], spells: Spells, floor: (x: number, z: number) => number) { this.stage = new Stage(spells, SILENT, () => {}); this.with = new Companions(scene, assets, floor); }
+  constructor(readonly mate: Mate, private scene: THREE.Scene, private assets: Assets, private kits: Kit[], spells: Spells, private floor: (x: number, z: number) => number) { this.stage = new Stage(spells, SILENT, () => {}); this.with = new Companions(scene, assets, floor); }
 
   private async dress(hero: string) {
     const kit = this.kits.find((k) => k.id === hero);
@@ -49,10 +50,10 @@ class Guest {
     if (!this.body) return;
     const { c, trail, kit } = this.body, away = eye.distanceTo(this.p), seen = away < DRAWN;
     c.root.visible = seen; c.root.position.copy(this.p); c.root.rotation.y = this.yaw;
-    const owner = { p: this.p, yaw: this.yaw, speed: pose.speed, ride: pose.ride, pet: pose.pet };
+    const owner = { p: this.p, yaw: this.yaw, speed: this.speed, ride: pose.ride, pet: pose.pet };
     if (seen) { this.with.update(dt, owner); this.with.carry(c, owner); } else this.with.remove();
     if (!seen) { trail.update(dt, false); return; }
-    this.act(pose, away < EFFECTS);
+    if (!this.mate.relayed) this.act(pose, away < EFFECTS);
     if (this.mate.speaking) c.face?.talk(0.25);
     c.update(dt, this.motion);
     trail.update(dt, !!c.move && (kit.combo.some((s) => s.clip === c.move) || c.move === kit.art.clip));
@@ -60,10 +61,14 @@ class Guest {
 
   /** glide towards the last known place; jump there after a portal */
   private follow(dt: number, pose: Pose) {
-    const m = this.motion, k = 1 - Math.exp(-dt * 10);
+    const m = this.motion, slow = this.mate.relayed, k = 1 - Math.exp(-dt * (slow ? 0.9 : 10));
     _to.set(pose.x, pose.y, pose.z);
-    if (!this.placed || this.p.distanceTo(_to) > 12) { this.p.copy(_to); this.yaw = pose.yaw; this.placed = true; } else this.p.lerp(_to, k);
-    const d = pose.yaw - this.yaw; this.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+    const left = this.p.distanceTo(_to);
+    if (!this.placed || left > (slow ? 70 : 12)) { this.p.copy(_to); this.yaw = pose.yaw; this.placed = true; } else this.p.lerp(_to, k);
+    if (slow && !pose.swimming) this.p.y = Math.max(this.p.y, Math.min(this.floor(this.p.x, this.p.z), Math.max(pose.y, this.p.y) + 3)); // the way in between is a guess
+    const d = (slow && left > 1 ? Math.atan2(_to.x - this.p.x, _to.z - this.p.z) : pose.yaw) - this.yaw; this.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (slow ? 1 - Math.exp(-dt * 5) : k);
+    const speed = (this.speed = slow ? (left > 0.3 ? Math.min(pose.ride ? 20 : 7, left * 0.9) : 0) : pose.speed);
+    if (slow) { m.jumped = m.landed = false; m.grounded = true; m.vy = 0; m.speed = pose.ride ? 0 : speed; m.swimming = pose.swimming; return; }
     m.jumped = m.grounded && !pose.grounded && pose.vy > 1; m.landed = !m.grounded && pose.grounded;
     m.speed = pose.ride ? 0 : pose.speed; m.vy = pose.vy; m.grounded = pose.grounded; m.swimming = pose.swimming;
   }
@@ -81,15 +86,15 @@ class Guest {
   }
 }
 
-/** Everybody else in the party. */
+/** Everybody else in this world. */
 export class Guests {
   readonly all = new Map<string, Guest>();
   constructor(private scene: THREE.Scene, private assets: Assets, private kits: Kit[], private spells: Spells, private floor: (x: number, z: number) => number) {}
 
   update(dt: number, mates: Mate[], eye: THREE.Vector3) {
-    for (const [tab, g] of this.all) if (!mates.includes(g.mate) || !g.mate.connected) { g.remove(); this.all.delete(tab); }
+    for (const [tab, g] of this.all) if (!mates.includes(g.mate) || !g.mate.here) { g.remove(); this.all.delete(tab); }
     for (const m of mates) {
-      if (!m.connected || !m.pose) continue;
+      if (!m.here || !m.pose) continue;
       if (!this.all.has(m.tab)) this.all.set(m.tab, new Guest(m, this.scene, this.assets, this.kits, this.spells, this.floor));
       this.all.get(m.tab)!.update(dt, eye);
     }

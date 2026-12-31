@@ -152,19 +152,19 @@ Game hanya bisa mengubah `MapLocations` dan `UnlockMap`. Stat, `Gold`, `Equipmen
 
 Kalau `Code.gs` berubah: **Deploy → Manage deployments → Edit → New version**, URL-nya tetap.
 
-## Party dan voice chat
+## Main bareng dan voice chat
 
-Butuh akun dan `api` yang sudah terisi (bagian di atas). Tombol orang di bawah nama pemain (atau `P`) membuka panel: **Start a party** memberi kode 6 karakter, sampai 3 teman bergabung dengan kode itu. Anggota saling melihat hero, gerakan, jurus, dan nama, juga tampil sebagai titik hijau di minimap dan peta.
+Butuh akun dan `api` yang sudah terisi (bagian di atas). Semua pemain yang login dan masuk game **otomatis bertemu**, tanpa kode: saling melihat hero, gerakan, jurus, dan nama, juga tampil sebagai titik hijau di minimap dan peta. Satu dunia berisi 12 orang (`SEATS` di `server/Code.gs`), orang berikutnya masuk dunia lain. Tombol orang di bawah nama pemain (atau `P`) membuka daftar yang online, jaraknya, dan **Go to**; pertemuan otomatis bisa dimatikan di sana.
 
 | Mic (`V` atau tombol mic) | Siapa yang mendengar |
 | --- | --- |
 | Off | tidak ada, mikrofon dilepas |
-| Nearby | anggota dalam jarak 50 m, makin jauh makin pelan (`NEAR` di `src/net/party.ts`) |
-| Whole party | semua anggota di mana pun |
+| Nearby | pemain dalam jarak 50 m, makin jauh makin pelan (`NEAR` di `src/net/party.ts`) |
+| Everybody | semua pemain di dunia yang sama |
 
-`Code.gs` hanya mempertemukan anggota. Posisi dan suara dikirim langsung antar pemain (WebRTC, terenkripsi), jadi anggota party bisa mengetahui alamat IP satu sama lain. Untuk menemukan alamat publiknya, game memakai server STUN Google.
+`Code.gs` hanya mempertemukan pemain. Posisi dan suara dikirim langsung antar pemain (WebRTC, terenkripsi), jadi pemain di dunia yang sama bisa mengetahui alamat IP satu sama lain. Untuk menemukan alamat publiknya, game memakai server STUN Google.
 
-Sebagian jaringan seluler dan kantor memblokir koneksi langsung. Panel lalu menampilkan `Could not connect`. Solusinya server TURN, ditambahkan di `public/account.json`: `{ "api": "…", "ice": [{ "urls": "stun:stun.l.google.com:19302" }, { "urls": "turn:…", "username": "…", "credential": "…" }] }`. File itu publik, jadi pakai kredensial yang dibatasi kuotanya.
+Sebagian jaringan seluler dan kantor memblokir koneksi langsung. Setelah 14 detik posisi dikirim lewat `Code.gs`: pemain tetap terlihat tapi terlambat beberapa detik, tanpa suara (`slow connection` di panel). Solusi penuhnya server TURN, ditambahkan di `public/account.json`: `{ "api": "…", "ice": [{ "urls": "stun:stun.l.google.com:19302" }, { "urls": "turn:…", "username": "…", "credential": "…" }] }`. File itu publik, jadi pakai kredensial yang dibatasi kuotanya.
 
 ## Tes
 

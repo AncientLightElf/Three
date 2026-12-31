@@ -3,19 +3,19 @@ import test from 'node:test';
 import { loudness, readPose, writePose } from '../src/net/party.ts';
 import { appsScript } from '../tools/check/apps-script.mjs';
 
-const key = 'k'.repeat(43), tab = (n) => String(n).repeat(16).slice(0, 16);
+const key = 'k'.repeat(43), tab = (n) => (n < 10 ? String(n).repeat(16) : String(n).padStart(16, 'a'));
 function crowd(n) {
   const s = appsScript(), who = Array.from({ length: n }, (_, i) => ({ tab: tab(i + 1), token: s.post({ do: 'register', uname: `Player${i}`, key }).token }));
   return { s, who, ask: (i, q) => s.post({ do: 'party', ...who[i], ...q }) };
 }
 
-test('a party is found by its code and has four seats', () => {
+test('a party is found by its code', () => {
   const { ask, who, s } = crowd(5), { code } = ask(0, {});
   assert.match(code, /^[A-Z2-9]{6}$/);
   for (const i of [1, 2]) ask(i, { code });
   const r = ask(3, { code });
   assert.deepEqual(r.members, [0, 1, 2, 3].map((i) => ({ tab: who[i].tab, name: `Player${i}` })), 'in the order they came, without ids');
-  assert.equal(ask(4, { code }).error, 'full'); assert.deepEqual(ask(3, { code, leave: true }), { ok: true }); assert.equal(ask(4, { code }).members.length, 4);
+  assert.deepEqual(ask(3, { code, leave: true }), { ok: true }); assert.equal(ask(4, { code }).members.length, 4);
   assert.equal(s.post({ do: 'party', tab: tab(9), token: 'x.1.y', code }).error, 'signed_out');
 });
 
@@ -45,4 +45,13 @@ test('positions of others are checked, voices fade out at 50 m', () => {
   assert.deepEqual(readPose(writePose(pose, 'near')), { pose, mode: 'near' });
   for (const bad of ['', '{}', 'null', '[1,2]', '[1e9,0,0,0,0,0,0,1,0,"elf","",1]', '["a",0,0,0,0,0,0]', '[null,0,0,0,0,0,0]']) assert.equal(readPose(bad), undefined, bad);
   assert.equal(loudness(3), 1); assert.equal(loudness(50), 0); assert.equal(loudness(80), 0); assert.ok(loudness(10) > loudness(30) && loudness(30) > 0);
+});
+
+test('everybody online meets in the same world until its twelve seats are taken', () => {
+  const { ask, who } = crowd(13), code = 'WORLDA', again = true;
+  for (let i = 0; i < 12; i++) assert.equal(ask(i, { code, again }).members.length, i + 1);
+  assert.equal(ask(12, { code, again }).error, 'full'); assert.equal(ask(12, { code: 'WORLDB', again }).members.length, 1);
+  assert.equal(ask(0, { code, again, tab: tab(99) }).error, 'moved'); assert.equal(ask(0, { code, tab: tab(99) }).members.length, 12, 'a restarted game gets its seat back');
+  for (let i = 1; i < 11; i++) ask(i, { code, again, mail: { [who[11].tab]: 'x'.repeat(7000) } });
+  assert.equal(ask(11, { code, again }).mail.length, 10, 'letters of many players at once');
 });

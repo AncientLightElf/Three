@@ -9,7 +9,7 @@ export type View = 'quest' | 'shop' | 'info';
 const TITLE: Record<View, string> = { quest: 'Quests', shop: 'Shop', info: 'Info' };
 const HELP: [string, string][] = isTouch
   ? [['Walk', 'Drag on the left'], ['Look around', 'Drag on the right'], ['Zoom', 'Two fingers on the right'], ['Fly higher', 'Jump while flying'], ['Collect wood and stone', 'Strike trees and rocks'], ['Set a waypoint', 'Tap the big map'], ['Pass time quickly', 'Tap the clock']]
-  : [['Walk, run', 'W A S D, Shift'], ['Jump, fly higher', 'Space'], ['Attack, spirit art', 'Click or J, right click or F'], ['Mount, fly, pet', 'R, X, G'], ['Emotes, talk', '1–6, E'], ['Bag, map', 'B, M'], ['Tools & Equipment', 'Z'], ['Quests, shop, info', 'Q, O, K'], ['Party, microphone', 'P, V'], ['Switch hero', 'C'], ['Pass time quickly, sound', 'T, N']];
+  : [['Walk, run', 'W A S D, Shift'], ['Jump, fly higher', 'Space'], ['Attack, spirit art', 'Click or J, right click or F'], ['Mount, fly, pet', 'R, X, G'], ['Emotes, talk', '1–6, E'], ['Bag, map', 'B, M'], ['Tools & Equipment', 'Z'], ['Quests, shop, info', 'Q, O, K'], ['Players online, microphone', 'P, V'], ['Switch hero', 'C'], ['Pass time quickly, sound', 'T, N']];
 
 const div = (look: string, html = '') => { const d = document.createElement('div'); d.className = look; d.innerHTML = html; return d; };
 const button = (label: string, look: string, act: () => void, off = false) => { const b = document.createElement('button'); b.className = `${look} min-h-10 min-w-22 shrink-0 px-3 text-sm`; b.textContent = label; b.disabled = off; b.onclick = act; return b; };

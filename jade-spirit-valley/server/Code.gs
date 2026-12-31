@@ -90,9 +90,9 @@ function save({ token, state }) {
   return { ok: true };
 }
 
-const SEATS = 4, GONE = 45000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const SEATS = 12, GONE = 45000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /**
- * Introduces the members of a party to each other, nothing more: positions and voices never come here.
+ * Introduces players in the same world to each other, nothing more: positions and voices never come here.
  * `tab`: one visit of a player; `mail`: connection details for other members, by their tab. Every member asks again within GONE ms.
  */
 function party({ token, tab, code, again, leave, mail }) {
@@ -116,10 +116,14 @@ function party({ token, tab, code, again, leave, mail }) {
         if (all.length >= SEATS) throw new Refusal('full');
         const p = player(id);
         if (!p) throw new Refusal('signed_out');
-        all.push((me = { id, tab, name: String(p.get('Uname')), mail: [] }));
+        all.push((me = { id, tab, name: String(p.get('Uname')) }));
       }
-      letters.forEach(([to, data]) => { const m = all.find((o) => o.tab === to && o !== me); if (m) m.mail = [...m.mail.filter((o) => o.from !== tab), { from: tab, data }]; });
-      const got = me.mail; me.mail = []; me.seen = now;
+      // every letter has an entry of its own, because one entry of the cache holds no more than 100 kB
+      const post = letters.filter(([to]) => to !== tab && all.some((o) => o.tab === to)).map(([to, data]) => [`mail ${to} ${tab}`, data]);
+      if (post.length) cache.putAll(Object.fromEntries(post), 120);
+      const boxes = all.filter((o) => o !== me).map((o) => [`mail ${tab} ${o.tab}`, o.tab]), found = boxes.length ? cache.getAll(boxes.map(([k]) => k)) : {}, got = boxes.filter(([k]) => found[k]).map(([k, from]) => ({ from, data: found[k] }));
+      if (got.length) cache.removeAll(got.map((l) => `mail ${tab} ${l.from}`));
+      me.seen = now;
       cache.put(key, JSON.stringify(all), 600);
       return { code, members: all.map((m) => ({ tab: m.tab, name: m.name })), mail: got };
     }
