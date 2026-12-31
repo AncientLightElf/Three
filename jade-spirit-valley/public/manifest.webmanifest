@@ -1,0 +1,15 @@
+{
+  "name": "Immortal Cultivations Realm",
+  "short_name": "Immortal Realm",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#09100d",
+  "theme_color": "#09100d",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "immortal-cultivations-realm",
   "productName": "Immortal Cultivations Realm",
-  "description": "Immortal Cultivations Realm untuk Windows dan macOS",
+  "description": "Immortal Cultivations Realm untuk Windows",
   "author": "AncientLightElf",
   "private": true,
   "version": "0.1.0",
@@ -16,20 +16,41 @@
   },
   "build": {
     "appId": "io.github.ancientlightelf.immortalrealm",
-    "files": ["main.cjs"],
-    "extraResources": [{ "from": "../dist", "to": "web", "filter": ["**/*", "!download"] }],
-    "electronLanguages": ["en", "id"],
-    "directories": { "output": "out" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "artifactName": "immortal-cultivations-realm-windows.${ext}" },
-    "mac": {
-      "target": [{ "target": "dmg", "arch": ["universal"] }],
-      "category": "public.app-category.adventure-games",
-      "identity": "-",
-      "hardenedRuntime": false,
-      "gatekeeperAssess": false
+    "files": [
+      "main.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!download"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "en",
+      "id"
+    ],
+    "directories": {
+      "output": "out"
     },
-    "dmg": { "artifactName": "immortal-cultivations-realm-mac.${ext}" },
-    "linux": { "target": "dir" }
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "immortal-cultivations-realm-windows.${ext}"
+    },
+    "linux": {
+      "target": "dir"
+    }
   }
 }

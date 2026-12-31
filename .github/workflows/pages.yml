@@ -36,7 +36,7 @@ jobs:
         with:
           path: jade-spirit-valley/dist
 
-  # android and desktop each replace their own file in one rolling release, so the links on the loading screen never change
+  # android and windows each replace their own file in one rolling release, so the links on the loading screen never change
   android:
     needs: build
     runs-on: ubuntu-latest
@@ -68,15 +68,9 @@ jobs:
           gh release view unduhan >/dev/null 2>&1 || gh release create unduhan --target "$GITHUB_SHA" --title "Immortal Cultivations Realm" --notes "Main di browser: https://ancientlightelf.github.io/Three/" || true
           gh release upload unduhan "$RUNNER_TEMP/immortal-cultivations-realm.apk" --clobber
 
-  desktop:
+  windows:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, name: windows, ext: exe }
-          - { os: macos-15-intel, name: mac, ext: dmg }
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     permissions:
       contents: write
     defaults:
@@ -95,28 +89,18 @@ jobs:
           cache-dependency-path: jade-spirit-valley/desktop/package-lock.json
       - run: npm ci
       - run: npm run dist
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - name: Install it and enter the world
         timeout-minutes: 8
-        env: { NO_GPU: "${{ matrix.name == 'mac' && '1' || '' }}" }      # the Intel Mac runner has no GPU
         run: |
-          ls -l out
-          if [ "$RUNNER_OS" = Windows ]; then
-            powershell -Command "Start-Process -Wait out/immortal-cultivations-realm-windows.exe -ArgumentList '/S'"
-            app=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name 'Immortal*.exe' | head -1)
-          else
-            hdiutil attach -quiet -mountpoint /tmp/icr out/immortal-cultivations-realm-mac.dmg
-            codesign --verify --deep --strict --verbose=1 "/tmp/icr/Immortal Cultivations Realm.app"
-            app="/tmp/icr/Immortal Cultivations Realm.app/Contents/MacOS/Immortal Cultivations Realm"
-          fi
-          "$app" --remote-debugging-port=9333 --enable-unsafe-swiftshader &
+          powershell -Command "Start-Process -Wait out/immortal-cultivations-realm-windows.exe -ArgumentList '/S'"
+          "$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name 'Immortal*.exe' | head -1)" --remote-debugging-port=9333 --enable-unsafe-swiftshader &
           node ../tools/check/desktop.mjs 9333
       - name: Publish
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view unduhan >/dev/null 2>&1 || gh release create unduhan --target "$GITHUB_SHA" --title "Immortal Cultivations Realm" --notes "Main di browser: https://ancientlightelf.github.io/Three/" || true
-          gh release upload unduhan out/immortal-cultivations-realm-${{ matrix.name }}.${{ matrix.ext }} --clobber
+          gh release upload unduhan out/immortal-cultivations-realm-windows.exe --clobber
 
   deploy:
     if: github.ref == 'refs/heads/main'

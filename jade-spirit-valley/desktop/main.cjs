@@ -36,7 +36,7 @@ else {
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(() => {
     // the default menu would take Ctrl+W and Ctrl+R away from walking and sprinting players
-    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'togglefullscreen' }] }]) : null);
+    Menu.setApplicationMenu(null);
     const allowed = new Set(['pointerLock', 'fullscreen']);
     session.defaultSession.setPermissionRequestHandler((_page, permission, done) => done(allowed.has(permission)));
     protocol.handle('app', serve);

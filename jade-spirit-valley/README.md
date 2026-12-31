@@ -92,20 +92,20 @@ Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; b
 
 Setiap push ke `main` menguji, mem-build, dan men-deploy lewat `.github/workflows/pages.yml` ke https://ancientlightelf.github.io/Three/. Syaratnya **Settings → Pages → Source: GitHub Actions**.
 
-## Aplikasi Android, Windows, dan Mac
+## Aplikasi Android, Windows, dan iPhone
 
-Tiap push ke `main` juga membangun installer dan mengganti isi rilis [`unduhan`](https://github.com/AncientLightElf/Three/releases/tag/unduhan). Tautannya tetap dan dipakai tombol di layar loading. Semua versi jalan offline.
+Tiap push ke `main` juga membangun installer dan mengganti isi rilis [`unduhan`](https://github.com/AncientLightElf/Three/releases/tag/unduhan). Tautannya tetap dan dipakai tombol di layar loading. Semua versi bisa dimainkan offline.
 
 | Platform | File | Sumber |
 |---|---|---|
 | Android 8+ | [APK](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm.apk) | `android/`: WebView yang memuat hasil `npm run build` |
 | Windows 10+ (x64) | [installer .exe](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-windows.exe) | `desktop/`: Electron |
-| macOS (Intel dan Apple Silicon) | [.dmg](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-mac.dmg) | `desktop/`: Electron |
+| iPhone dan iPad | Safari → Bagikan → **Tambah ke Layar Utama** | `public/manifest.webmanifest`, `public/sw.js` (salinan offline) |
 
 Aplikasi belum memakai sertifikat berbayar:
 
 - **Windows:** SmartScreen memberi peringatan → **More info → Run anyway**.
-- **Mac:** buka sekali, lalu **System Settings → Privacy & Security → Open Anyway**.
+- **iPhone:** Apple tidak mengizinkan file installer dibagikan lewat web; `.ipa` harus lewat TestFlight atau App Store dengan akun Apple Developer berbayar. Karena itu versi iPhone berupa web app di layar utama.
 - **Android:** izinkan pemasangan dari browser. APK ditandatangani debug key baru di tiap build, jadi versi lama harus di-uninstall dulu. Supaya bisa update langsung, isi secret repo `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, dan `ANDROID_KEY_ALIAS`.
 
 Build lokal, setelah `npm run build`:

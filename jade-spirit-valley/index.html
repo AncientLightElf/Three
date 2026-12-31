@@ -3,6 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#09100d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Immortal Realm" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/192.png" />
+    <link rel="apple-touch-icon" href="/icons/180.png" />
     <title>Immortal Cultivations Realm</title>
     <link rel="preload" as="image" href="/assets/ui/loading.webp" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -18,7 +25,7 @@
         <span>Unduh:</span>
         <a data-os="android" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm.apk">Android</a>
         <a data-os="windows" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-windows.exe">Windows</a>
-        <a data-os="mac" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-mac.dmg">Mac</a>
+        <button type="button" data-os="ios" id="ios">iPhone</button>
       </nav>
       <dl>
         <div><dt>W A S D</dt><dd>Berjalan</dd></div>
@@ -36,6 +43,16 @@
       </dl>
       <details><summary>Lisensi</summary>Karakter: “FENWILLOW” oleh Atahan3D dan “Inosuke free fire original rig” oleh rocklee.ff, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dimodifikasi. Suara: VOICEVOX:九州そら.</details>
     </div>
+    <dialog id="ios-help" aria-labelledby="ios-title">
+      <h2 id="ios-title">Pasang di iPhone atau iPad</h2>
+      <ol>
+        <li>Buka halaman ini di Safari.</li>
+        <li>Ketuk <b>Bagikan</b>. Kalau tidak terlihat, ketuk <b>•••</b> dulu.</li>
+        <li>Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.</li>
+        <li>Buka dari ikonnya dan masuk ke dunia sekali. Setelah itu bisa dimainkan offline.</li>
+      </ol>
+      <form method="dialog"><button>Mengerti</button></form>
+    </dialog>
     <pre id="debug" hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>

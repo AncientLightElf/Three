@@ -28,12 +28,17 @@ import { Terrain } from './world/terrain';
 import { Water } from './world/water';
 import { Ambience } from './world/ambience';
 import { Soundscape } from './core/audio';
+import { isInstalled, isIOS, keepOffline } from './core/ios';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
-if (/ImmortalRealmApp|iPhone|iPad/.test(navigator.userAgent)) $('#downloads').remove();
-else if (/Android/.test(navigator.userAgent)) document.querySelectorAll('#downloads a:not([data-os=android])').forEach((a) => a.remove());
+const only = isIOS ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : '';
+if (isInstalled || navigator.userAgent.includes('ImmortalRealmApp')) $('#downloads').remove();
+else {
+  if (only) document.querySelectorAll(`#downloads [data-os]:not([data-os=${only}])`).forEach((a) => a.remove());
+  document.querySelector<HTMLElement>('#ios')?.addEventListener('click', () => $<HTMLDialogElement>('#ios-help').showModal());
+}
 
 async function boot() {
   intro.classList.add('loading');
@@ -165,6 +170,7 @@ async function boot() {
     intro.classList.remove('loading');
     status.textContent = isTouch ? 'Geser sisi kiri untuk berjalan, sisi kanan untuk melihat.' : 'Klik untuk mengunci mouse. Esc untuk melepas.';
     enter.hidden = false; enter.focus();
+    void keepOffline().catch(() => undefined);
     enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => persona.greet(day.hours)); };
   } catch (e) {
     console.error(e);
