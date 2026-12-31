@@ -29,3 +29,19 @@ test('every asset is listed in docs/ASSETS.md', () => {
     assert.ok(docs.includes(`\`${base}\``), base);
   }
 });
+
+test('every spoken line is complete, inside the recording, and every line the game asks for exists', () => {
+  const lines = JSON.parse(readFileSync(new URL('../public/assets/voice/elf_lines.json', import.meta.url))), ids = new Set(lines.map((l) => l.id));
+  assert.equal(ids.size, lines.length);
+  lines.forEach((l, i) => { assert.ok(l.jp && l.ro && l.tr && l.len > 0.2, l.id); if (i) assert.ok(l.at >= lines[i - 1].at + lines[i - 1].len, `${l.id} overlaps`); });
+  const src = readFileSync(new URL('../src/player/persona.ts', import.meta.url), 'utf8');
+  for (const [, id] of src.matchAll(/'((?:dance|hair|angry|shy|tease|yan|win|idle)\d|border|portal|land|swim|sea|volcano|village|peak|emperor|night|morning|day|evening)'/g)) assert.ok(ids.has(id), id);
+  for (let i = 1; i < 5; i++) assert.ok(ids.has(`hit${i}`));
+});
+
+test('the elf has her moves, a face for expressions and a staff of her own', () => {
+  const b = readFileSync(new URL('../public/assets/characters/elf.glb', import.meta.url)), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+  const names = g.animations.map((a) => a.name), nodes = g.nodes.map((n) => n.name);
+  for (const n of ['idle', 'walk', 'run', 'jump', 'fall', 'land', 'hit1', 'hit2', 'hit3', 'hit4', 'form', 'dance', 'hair', 'angry', 'shy', 'tease', 'yandere']) assert.ok(names.includes(n), n);
+  for (const n of ['Face', 'bone_Staff', 'bone_LeftFingers']) assert.ok(nodes.includes(n), n);
+});

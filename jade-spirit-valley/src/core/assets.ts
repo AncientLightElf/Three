@@ -27,6 +27,7 @@ export class Assets {
 
   image = (url: string) => this.track(url, new THREE.ImageLoader().loadAsync(url));
   get textureBase() { return `${BASE}/textures`; }
+  get voiceBase() { return `${BASE}/voice/`; }
   get terrainBase() { return `${BASE}/terrain`; }
 
   model(path: string) {

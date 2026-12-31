@@ -13,6 +13,8 @@ export class Player {
   yaw = 0;
   readonly motion: Motion = { speed: 0, grounded: true, swimming: false, vy: 0, jumped: false, landed: false };
   atBorder = false;
+  /** 0..1, scales walking while a move is being performed */
+  pace = 1;
   private coyote = 0;
   private buffer = 0;
   private lift = 0;
@@ -25,7 +27,7 @@ export class Player {
     const m = this.motion, { x, y } = input.move, amount = Math.hypot(x, y), sprint = input.sprint && amount > 0.5;
     m.jumped = m.landed = false;
     const s = Math.sin(camYaw), c = Math.cos(camYaw), dx = -s * y + c * x, dz = -c * y - s * x;
-    let top = (sprint ? SPRINT : WALK * (0.35 + 0.65 * amount)) * (amount > 0.05 ? 1 : 0);
+    let top = (sprint ? SPRINT : WALK * (0.35 + 0.65 * amount)) * (amount > 0.05 ? this.pace : 0);
     const depth = this.c.water(this.p) - this.p.y;
     m.swimming = depth > 1.12;
     if (m.swimming) top *= 0.42; else if (depth > 0.35) top *= 1 - 0.4 * Math.min(1, depth);

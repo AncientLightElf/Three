@@ -43,3 +43,14 @@ body:not(.playing) :is(#minimap, #clock, #place, #touch) { visibility: hidden; }
 
 #intro small { max-width: 44rem; margin-top: 1rem; font-size: .75rem; color: #c4ccbf; }
 #intro small a { color: inherit; }
+#caption { position: fixed; left: 50%; bottom: max(8vh, env(safe-area-inset-bottom)); translate: -50% 8px; display: grid; gap: 2px; justify-items: center; width: max-content; max-width: min(620px, 88vw); padding: 10px 22px 12px; text-align: center; text-wrap: balance; color: #f3ecd8; background: rgb(13 21 18 / .66); border-top: 1px solid rgb(217 180 106 / .55); opacity: 0; pointer-events: none; transition: opacity .18s, translate .18s; }
+#caption.show { opacity: 1; translate: -50% 0; }
+#caption b { font: 500 clamp(1.15rem, 2.4vw, 1.5rem)/1.35 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; } #caption i { font-size: .92rem; color: #d9b46a; } #caption span { font-size: .98rem; color: #dde3d6; }
+#touch #t-hit { width: 64px; height: 64px; bottom: calc(max(30px, env(safe-area-inset-bottom)) + 88px); }
+#touch #t-mood { width: 52px; height: 52px; right: calc(max(26px, env(safe-area-inset-right)) + 80px); bottom: calc(max(30px, env(safe-area-inset-bottom)) + 74px); }
+#moods { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: calc(max(30px, env(safe-area-inset-bottom)) + 168px); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; pointer-events: auto; } #moods[hidden] { display: none; }
+#touch #moods button { position: static; width: auto; height: 44px; padding: 0 14px; border-radius: 22px; font: inherit; font-size: .95rem; color: #f3ecd8; background: rgb(13 21 18 / .72); }
+.touch #caption { bottom: auto; top: calc(max(16px, env(safe-area-inset-top)) + 172px); }
+@media (max-height: 480px) { .touch #caption { top: max(12px, env(safe-area-inset-top)); max-width: 52vw; } }
+@media (prefers-reduced-motion: reduce) { #caption { transition: none; } }
+.no-staff #touch :is(#t-hit, #t-mood, #moods) { display: none; }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Assets } from '../core/assets';
+import { Face } from './face';
 
 type Clip = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
 const NAMES: Clip[] = ['idle', 'walk', 'run', 'jump', 'fall', 'land'];
@@ -15,6 +16,13 @@ export class Character {
   private w: Record<Clip, number> = { idle: 1, walk: 0, run: 0, jump: 0, fall: 0, land: 0 };
   private air = 0;
   private landT = 9;
+  /** gestures and forms beyond locomotion; empty when the model has none */
+  private moves = new Map<string, THREE.AnimationAction>();
+  private cur?: THREE.AnimationAction;
+  private old: { a: THREE.AnimationAction; w: number }[] = [];
+  private blend = 0;
+  face?: Face;
+  staff?: THREE.Object3D;
 
   static async load(assets: Assets, name: string) {
     const c = new Character(), g = await assets.model(`characters/${name}`);
@@ -24,6 +32,9 @@ export class Character {
       const m = o.material as THREE.MeshStandardMaterial;
       m.metalness = Math.min(m.metalness, 0.4); m.envMapIntensity = 0.9;
     });
+    const face = g.scene.getObjectByName('Face');
+    if (face instanceof THREE.Mesh) c.face = new Face(face);
+    c.staff = g.scene.getObjectByName('bone_Staff');
     c.root.add(g.scene);
     c.mixer = new THREE.AnimationMixer(g.scene);
     for (const n of NAMES) {
@@ -33,7 +44,35 @@ export class Character {
       if (n === 'jump' || n === 'land') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
       a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0);
     }
+    for (const clip of g.animations) if (!(NAMES as string[]).includes(clip.name)) c.moves.set(clip.name, c.mixer.clipAction(clip));
     return c;
+  }
+
+  can(name: string) { return this.moves.has(name); }
+  get move() { return this.cur?.getClip().name; }
+  get moveTime() { return this.cur?.time ?? 0; }
+
+  /** play a gesture once (or in a loop) on top of locomotion; it fades out by itself */
+  play(name: string, loop = false) {
+    const a = this.moves.get(name);
+    if (!a) return;
+    if (this.cur) this.old.push({ a: this.cur, w: this.blend });
+    this.old = this.old.filter((o) => o.a !== a);
+    this.cur = a; this.blend = this.old.length ? 0 : this.blend;
+    a.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity).play(); a.clampWhenFinished = true;
+  }
+
+  stop() { if (this.cur) { this.old.push({ a: this.cur, w: this.blend }); this.cur = undefined; this.blend = 0; } }
+
+  /** share left for locomotion */
+  private layer(dt: number) {
+    if (this.cur && this.cur.loop === THREE.LoopOnce && this.cur.time > this.cur.getClip().duration - 0.16) this.stop();
+    this.blend = this.cur ? Math.min(1, this.blend + dt * 7) : 0;
+    let rest = 1 - ease(this.blend);
+    this.cur?.setEffectiveWeight(1 - rest);
+    for (const o of this.old) { o.w -= dt * 5; const w = Math.min(rest, ease(Math.max(0, o.w))); o.a.setEffectiveWeight(w); rest -= w; if (o.w <= 0) o.a.stop(); }
+    this.old = this.old.filter((o) => o.w > 0);
+    return rest;
   }
 
   update(dt: number, m: Motion) {
@@ -56,8 +95,10 @@ export class Character {
     const cyc = THREE.MathUtils.clamp(m.swimming ? 0.7 : rate, 0.35, 2.1);
     walk.timeScale = cyc * dw; run.timeScale = cyc * dr;
     if (this.w.run > this.w.walk) walk.time = (run.time / dr) * dw; else run.time = (walk.time / dw) * dr;
-    const k = 1 - Math.exp(-dt * 11);
-    for (const n of NAMES) { this.w[n] += (t[n] - this.w[n]) * k; this.act[n].setEffectiveWeight(this.w[n] < 0.002 ? 0 : this.w[n]); }
+    const k = 1 - Math.exp(-dt * 11), share = this.layer(dt);
+    for (const n of NAMES) { this.w[n] += (t[n] - this.w[n]) * k; this.act[n].setEffectiveWeight(this.w[n] < 0.002 ? 0 : this.w[n] * share); }
+    this.face?.update(dt);
     this.mixer.update(dt);
   }
 }
+const ease = (x: number) => x * x * (3 - 2 * x);

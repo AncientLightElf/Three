@@ -3,7 +3,7 @@ import type { Heightfield } from '../world/heightfield';
 
 /** Procedural soundscape: every voice is synthesised, levels follow position, wind and time of day. */
 export class Soundscape {
-  private ctx?: AudioContext;
+  ctx?: AudioContext;
   private master!: GainNode;
   private noise!: AudioBuffer;
   private bus: Record<'wind' | 'leaves' | 'river' | 'fall' | 'sea' | 'night', { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode }> = {} as never;
@@ -68,6 +68,25 @@ export class Soundscape {
     const s = new AudioBufferSourceNode(c, { buffer: this.noise, playbackRate: 0.9 + Math.random() * 0.35 }), f = new BiquadFilterNode(c, { type: 'bandpass', frequency: wet ? 1100 : hard ? 420 : 1900, Q: wet ? 0.6 : 0.8 }), g = new GainNode(c, { gain: 0 }), len = wet ? 0.28 : hard ? 0.09 : 0.14;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((hard ? 0.5 : 0.22) * (0.8 + Math.random() * 0.4), t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 3, len + 0.05);
+  }
+
+  get out(): AudioNode { return this.master; }
+
+  /** staff cutting the air */
+  swing(power = 1, at = 0) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + at, s = new AudioBufferSourceNode(c, { buffer: this.noise, playbackRate: 1.3 }), f = new BiquadFilterNode(c, { type: 'bandpass', frequency: 380, Q: 1.6 }), g = new GainNode(c, { gain: 0 });
+    f.frequency.setValueAtTime(380, t); f.frequency.exponentialRampToValueAtTime(1500 * power, t + 0.10); f.frequency.exponentialRampToValueAtTime(320, t + 0.28);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * power, t + 0.09); g.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 3, 0.34);
+  }
+
+  /** wood on the ground */
+  knock(at = 0, power = 1) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + at, o = new OscillatorNode(c, { type: 'triangle', frequency: 190 }), g = new GainNode(c, { gain: 0 });
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.14); g.gain.setValueAtTime(0.7 * power, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.25);
   }
 
   private tone(f0: number, f1: number, len: number, vol: number, pan: number, at = 0) {

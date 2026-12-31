@@ -52,6 +52,8 @@ export class Qingyun {
   private cranes?: THREE.InstancedMesh;
   /** 0..1, how much of the view belongs to the peak */
   presence = 0;
+  /** where the Sword Emperor sits */
+  get sage() { const [x, y, z] = this.plan.place.emperor[0]; return at(x, y, z); }
   private fade = { value: 0 };
   private clouds?: THREE.Mesh;
   /** light bounced up from the cloud deck; an ambient light costs no extra shader work */

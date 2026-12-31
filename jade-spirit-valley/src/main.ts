@@ -5,7 +5,9 @@ import { Pipeline } from './core/pipeline';
 import { isTouch, pickQuality } from './core/quality';
 import { Character } from './player/character';
 import { OrbitCamera } from './player/camera';
+import { EMOTES, Persona, type Emote } from './player/persona';
 import { Player } from './player/player';
+import { Voice } from './player/voice';
 import { G, installGlobals } from './shaders/globals';
 import { Hud } from './ui/hud';
 import { backdrop } from './world/backdrop';
@@ -63,17 +65,21 @@ async function boot() {
     const fx = new Effects(scene, hf, pipe, marks, q.tier !== 'low'), lamps = new LampPool(scene, [...marks.lamps, ...cave.lamps], q.tier === 'low' ? 2 : 4);
     new Ambience(scene, hf, q.tier !== 'low');
     const sound = new Soundscape(hf);
+    let voice: Voice | undefined;
     // lights must reach both passes
     scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enableAll(); });
 
     const input = new Input(canvas), player = new Player(colliders, hf.half - 18), orbit = new OrbitCamera(camera, colliders), hud = new Hud(hf);
+    const persona = new Persona(elf, player, await Voice.load(assets.voiceBase, sound).then((v) => (voice = v)), sound, scene, peak.sage);
     const heroes = [elf, inosuke];
     let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
-    const show = () => heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root)));
+    const show = () => { heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); document.body.classList.toggle('no-staff', !persona.active); };
     show();
     day.hours = Number(params.get('t') ?? 9.2);
     const fast = () => (rate = rate === 1 ? 40 : 1);
     input.onFast = hud.onFast = fast;
+    input.onAct = (a) => { if (hud.menuOpen) return; if (a === 'hit') persona.attack(); else if (a === 'form') persona.form(); else if (a === 'chat') persona.chat(day.hours); else if (a in EMOTES) persona.express(a as Emote); };
+    hud.onZone = (n) => persona.enter(n);
     input.onMap = () => hud.toggleMap();
     input.onMute = () => hud.say(sound.toggle() ? 'Suara mati' : 'Suara hidup');
     const spawn = hf.layout.spawn, start = () => { player.place(spawn[0], spawn[1], hf.layout.spawnYaw + Math.PI); orbit.yaw = hf.layout.spawnYaw; orbit.snap(player.eye); };
@@ -89,6 +95,7 @@ async function boot() {
       if (i < 0) { if (!hf.layout.portals.some(([, x, , z]) => Math.hypot(player.p.x - x, player.p.z - z) < 3)) armed = true; return; }
       if (!armed || hud.menuOpen) return;
       armed = false; input.enabled = false; document.exitPointerLock?.();
+      persona.portal();
       hud.openPortal(i, (to) => void teleport(to), () => { input.enabled = true; input.lock(); });
     };
 
@@ -103,10 +110,11 @@ async function boot() {
       input.update();
       if (input.takeSwap()) { hero = 1 - hero; show(); }
       player.update(dt, input, orbit.yaw);
+      persona.update(dt, Math.hypot(input.move.x, input.move.y) > 0.1, orbit.yaw, day.hours);
       player.apply(heroes[hero]);
       heroes[hero].update(dt, player.motion);
       if (input.enabled) checkPortals();
-      if (player.atBorder && time > warned) { warned = time + 12; hud.say('Jalan ini berlanjut ke wilayah benua berikutnya'); }
+      if (player.atBorder && time > warned) { warned = time + 12; hud.say('Jalan ini berlanjut ke wilayah benua berikutnya'); if (persona.active) persona.border(); }
       if (!free) orbit.update(dt, input, player.eye, player.motion.speed);
     };
     const world = (dt: number) => {
@@ -144,7 +152,7 @@ async function boot() {
     };
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { player, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { player, persona, elf, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
@@ -155,7 +163,7 @@ async function boot() {
     intro.classList.remove('loading');
     status.textContent = isTouch ? 'Geser sisi kiri untuk berjalan, sisi kanan untuk melihat.' : 'Klik untuk mengunci mouse. Esc untuk melepas.';
     enter.hidden = false; enter.focus();
-    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); };
+    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => persona.greet(day.hours)); };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);

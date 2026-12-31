@@ -21,6 +21,10 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | Mouse | geser sisi kanan | arah kamera |
 | Shift | dorong stick sampai ujung | sprint |
 | Space | tombol lompat | lompat / naik di air |
+| Klik kiri / J | tombol tongkat | jurus tongkat, tekan berulang untuk 4 pukulan beruntun |
+| Klik kanan / F | menu wajah | jurus panjang: bunga tongkat, bangau, harimau turun, kincir langit, salam |
+| 1–6 | menu wajah | menari (tekan lagi untuk berhenti), kibas rambut, marah, malu, menggoda, yandere |
+| E | menu wajah | ngobrol sesuai waktu dan tempat |
 | C | tombol ganti | ganti karakter (elf / Inosuke) |
 | Scroll | – | jarak kamera |
 | M | tap minimap | peta dunia |
@@ -50,12 +54,14 @@ src/
   world/             heightfield, terrain, water, sky, scatter (pohon), grass, litter (kerikil, daun
                      gugur), stones, elven, ambience, showcase, qingyun,
                      landmarks (bangunan), cave, effects, lights, backdrop, colliders
-  player/            character (animasi), player (fisika), camera
+  player/            character (animasi), player (fisika), camera, persona (jurus, ekspresi, ucapan),
+                     face, voice, trail (jejak tongkat)
   ui/                minimap, peta, jam, menu portal
 public/assets/
   characters/        elf.glb, inosuke.glb
   models/architecture/  models/nature/  models/showcase/  models/qingyun/
   textures/          PBR: *_diff, *_nor, *_arm (AO, roughness, height)
+  voice/             elf_voice.mp3, elf_lines.json (teks Jepang, romaji, Indonesia)
   terrain/           height, shadow, mask, farm, flow, layout.json
 tests/               npm test: preset, terrain, aset
 docs/ASSETS.md       daftar aset dan lisensi
@@ -64,7 +70,7 @@ tools/               generator aset (Python/Blender) dan tes browser
 
 ## Aset
 
-Daftar lengkap dan lisensi: [docs/ASSETS.md](docs/ASSETS.md). Dua hal penting: `elf.glb` (CC BY 4.0) wajib atribusi, dan karakter Inosuke milik Demon Slayer / Free Fire sehingga **jangan dipakai untuk rilis publik**.
+Daftar lengkap dan lisensi: [docs/ASSETS.md](docs/ASSETS.md). Tiga hal penting: `elf.glb` (CC BY 4.0) wajib atribusi, suaranya wajib kredit **VOICEVOX:九州そら**, dan karakter Inosuke milik Demon Slayer / Free Fire sehingga **jangan dipakai untuk rilis publik**.
 
 Untuk mengganti aset dengan hasil unduhan (misalnya Poly Haven, CC0), timpa file dengan nama yang sama: tekstur ke `public/assets/textures/`, bangunan ke `public/assets/models/architecture/`, tanaman dan batu ke `public/assets/models/nature/`. Nama material di GLB harus tetap (`wood`, `stone`, `roof`, `leaf`, `bark`, `rock`, …).
 
@@ -77,7 +83,7 @@ pip install numpy scipy numba matplotlib pillow scikit-image bpy
 python tools/terrain/generate.py public/assets/terrain --preview
 ```
 
-Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; bangunan, portal, dan minimap mengikuti `layout.json` otomatis. Generator lain: `tools/textures/generate.py`, `tools/vegetation/generate.py`, `tools/blender/{architecture,medieval,elven,karst,peach}.py`.
+Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; bangunan, portal, dan minimap mengikuti `layout.json` otomatis. Generator lain: `tools/textures/generate.py`, `tools/vegetation/generate.py`, `tools/blender/{architecture,medieval,elven,karst,peach}.py`. Karakter elf: `retarget.py` → `elf_repair.py` → `elf_moves.py` (pose kunci ada di `elf_choreography.py`). Suara: ubah `tools/voice/lines.json`, jalankan VOICEVOX Engine, lalu `python tools/voice/generate.py public/assets/voice`.
 
 **Menyambung ke map benua berikutnya:** jalan benua keluar di tepi barat pada (-1012, -470). Tinggi terrain di tepi bisa dibaca dari baris/kolom terluar `height.bin` (uint16, 1024², rentang `hmin`–`hmax`) agar kedua map menyambung tanpa celah. `src/world/backdrop.ts` menggambar daratan sementara di luar batas dan dilepas saat map tetangga tersedia.
 

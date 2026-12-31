@@ -22,6 +22,7 @@ export class Hud {
   private zone = '';
   private zones: { n: string; x: number; z: number; r: number }[];
   onFast?: () => void;
+  onZone?: (name: string) => void;
   mapOpen = false;
   menuOpen = false;
 
@@ -89,7 +90,7 @@ export class Hud {
     this.clock.classList.toggle('night', hours < 6 || hours > 18);
     this.clock.classList.toggle('fast', fast);
     const hit = this.zones.filter((o) => Math.hypot(o.x - x, o.z - z) < o.r).sort((a, b) => a.r - b.r)[0]?.n ?? '';
-    if (hit !== this.zone) { this.zone = hit; if (hit) this.say(hit); }
+    if (hit !== this.zone) { this.zone = hit; if (hit) { this.say(hit); this.onZone?.(hit); } }
     if (this.mapOpen) this.drawWorld(x, z, heading);
   }
 

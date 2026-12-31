@@ -30,6 +30,19 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   r = await run(p, ['KeyW', 'ShiftLeft'], 5, { p: [L.town[0] - 52, L.town[1] + L.town[3] - 6], yaw: Math.PI }); ok('dock carries the player over water', r.to[1] > 1.2 && r.to[2] > L.town[1] + L.town[3] + 12, r.to.map((x) => x.toFixed(1)).join());
   r = await run(p, ['KeyW', 'ShiftLeft'], 5, { p: [-1000, -468], yaw: Math.PI / 2 }); ok('soft border', r.to[0] >= -1006.1, r.to[0].toFixed(1));
   const tall = await p.evaluate(() => { const g = window.game; let worst = 0; for (let k = 0; k < 40; k++) { const x = -900 + 41 * k, z = -700 + 29 * k; g.player.place(x, z); for (let i = 0; i < 40; i++) g.step(1 / 60); worst = Math.max(worst, g.hf.height(g.player.p.x, g.player.p.z) - g.player.p.y); } return worst; }); ok('never below ground on 40 spots', tall < 0.05, tall.toFixed(3));
+  // moves and expressions
+  const act = (code, s, first = true) => p.evaluate(([code, s, first]) => {
+    const g = window.game; if (first) { g.input.clear?.(); g.player.place(g.hf.layout.medieval[0], g.hf.layout.medieval[1] + 60); g.elf.stop(); for (let i = 0; i < 30; i++) g.step(1 / 60); }
+    const x = g.player.p.clone(); window.dispatchEvent(new KeyboardEvent('keydown', { code })); window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+    for (let i = 0; i < s * 60; i++) g.step(1 / 60);
+    return { move: g.elf.move, face: g.elf.face.mesh.visible, d: g.player.p.distanceTo(x), text: document.querySelector('#caption b').textContent };
+  }, [code, s, first]);
+  let a1 = await act('KeyJ', 0.3); ok('J strikes with the staff', a1.move === 'hit1' && a1.d > 0.1 && a1.face, JSON.stringify(a1));
+  for (const n of [2, 3, 4]) { await act('KeyJ', 0.05, false); a1 = await act('KeyZ', n === 2 ? 0.5 : 0.62, false); ok(`combo goes on to strike ${n}`, a1.move === `hit${n}`, a1.move); }
+  a1 = await act('KeyZ', 3, false); ok('combo ends by itself', !a1.move);
+  for (const [i, n] of ['dance', 'hair', 'angry', 'shy', 'tease', 'yandere'].entries()) { a1 = await act(`Digit${i + 1}`, 1.4); ok(`expression: ${n}`, a1.move === n && a1.face && a1.text.length > 1, a1.text); }
+  await act('Digit1', 6); a1 = await p.evaluate(() => window.game.elf.move); ok('dance loops', a1 === 'dance'); a1 = await act('Digit1', 0.5, false); ok('dance stops on the same key', !a1.move);
+  await act('KeyF', 1); r = await run(p, ['KeyW'], 1.5, { p: [town[0], town[1] + 60], yaw: 0 }); ok('walking cancels a form', r.d > 2 && !(await p.evaluate(() => window.game.elf.move)), r.d.toFixed(2));
   // portal
   const po = L.portals[0]; r = await run(p, ['KeyW'], 2.4, { p: [po[1], po[3] + 3.6], yaw: 0 }); ok('portal opens menu', await p.evaluate(() => window.game.hud.menuOpen), r.to.map((x) => x.toFixed(1)).join());
   await p.click('#portal li:nth-child(2) button'); await p.waitForTimeout(900);
@@ -51,7 +64,8 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); for (let i = 0, q = a; i < 16 && Math.hypot(q[0] - a[0], q[2] - a[2]) <= 1.2; i++) { await t.waitForTimeout(700); q = await pos(); }
   if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 90000 });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.waitForTimeout(800); const z = await pos();
-  ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#t-swap')));
+  ok('touch stick moves the player', Math.hypot(z[0] - a[0], z[2] - a[2]) > 1, `${a} -> ${z}`); ok('touch buttons visible', (await t.isVisible('#t-jump')) && (await t.isVisible('#t-swap')) && (await t.isVisible('#t-hit')));
+  await t.tap('#t-mood'); ok('mood menu opens', (await t.locator('#moods button').count()) === 8 && (await t.isVisible('#moods')));
   console.log((await t.textContent('#debug')).replace(/\n/g, ' | '));
   await b.close(); console.log(bad ? `${bad} FAILED` : 'ALL OK'); process.exit(bad ? 1 : 0);
 })();
