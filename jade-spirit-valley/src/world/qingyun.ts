@@ -138,7 +138,7 @@ export class Qingyun {
     const qi = ghost('qi', stream()); qi.matrixAutoUpdate = false; qi.matrix.copy(BASE);
     const rock = await Promise.all(['a', 'b', 'c'].map(async (n) => (await this.a.parts(`models/nature/rock_${n}${low ? '_low' : ''}`)).get('rock')!)), mat = rockMaterial(this.surf, { moss: 0.8, scale: 1.5, tint: '#c4bfb0' }), all = this.matrices('rock');
     rock.forEach((r, i) => this.instances(r, mat, all.filter((_, j) => j % 3 === i), this.mid, !low));
-    this.plan.place.rock.forEach(([x, y, z, , s]) => { if (s > 0.7) { const p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, s * 0.85, s); } });
+    this.plan.place.rock.forEach(([x, y, z, , s]) => { if (s > 0.7) { const p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, s * 0.85, s, 'rock'); } });
     // koi patrol on slow ellipses
     ['koi_a', 'koi_b', 'koi_c', 'koi_a'].forEach((k, i) => { const m = new THREE.InstancedMesh(g.get(k)!, fish(), low ? 2 : [5, 3, 3, 4][i]); m.frustumCulled = false; m.receiveShadow = true; m.userData.seed = i * 7; this.near.add(m); this.koi.push(m); });
   }
@@ -155,7 +155,7 @@ export class Qingyun {
     for (const [i, m] of this.matrices('willow').entries()) {
       const w = low ? [await dress(`${DIR}/qingyun_willow_lod1`, weep, true)] : [await dress(`${DIR}/qingyun_willow_lod0`, weep, true), await dress(`${DIR}/qingyun_willow_lod1`, weep, true)];
       this.lod([...w, new THREE.Group()], low ? [0, 260] : [0, 45, 420], m);
-      const [x, y, z, , s] = this.plan.place.willow[i], p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, 0.45 * s, 4);
+      const [x, y, z, , s] = this.plan.place.willow[i], p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, 0.45 * s, 4, 'tree');
     }
     const blossom = new Map<string, THREE.Material>();
     const peach = async (l: number) => {
@@ -172,7 +172,7 @@ export class Qingyun {
         return o;
       };
       this.lod(low ? [await merged(far), new THREE.Group()] : [await merged(near), await merged(far), new THREE.Group()], low ? [0, 300] : [0, d, 480], new THREE.Matrix4()).userData.home = true;
-      for (const [x, y, z, , s] of this.plan.place[kind]) { const p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, kind === 'pine' ? 0.5 * s + 0.1 : 0.35, 4); }
+      for (const [x, y, z, , s] of this.plan.place[kind]) { const p = at(x, y, z); colliders.addTrunk(p.x, p.z, p.y, kind === 'pine' ? 0.5 * s + 0.1 : 0.35, 4, 'tree'); }
     }
   }
 

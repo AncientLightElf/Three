@@ -9,8 +9,9 @@ import { Character } from './player/character';
 import { OrbitCamera } from './player/camera';
 import { Player } from './player/player';
 import { Voice } from './player/voice';
-import { Spells } from './fx/spells';
-import { Inventory, loot, ITEMS, type Item } from './game/inventory';
+import { Spells, type RGB } from './fx/spells';
+import { Inventory, loot, ITEMS, MATERIALS, type Item } from './game/inventory';
+import { haul, LASTING, PACE, Workshop } from './game/craft';
 import { Journey, PETS, QUESTS, RIDES, type Deed } from './game/journey';
 import { Actor } from './heroes/actor';
 import { elf } from './heroes/elf';
@@ -22,6 +23,8 @@ import { PartyPanel } from './ui/party';
 import { accountForm } from './ui/account';
 import { Menu } from './ui/menu';
 import { Bag } from './ui/bag';
+import { Craft } from './ui/craft';
+import { image } from './ui/icons';
 import { Hotbar } from './ui/hotbar';
 import { Lobby } from './ui/lobby';
 import { Blossoms } from './world/blossoms';
@@ -29,7 +32,7 @@ import { G, installGlobals } from './shaders/globals';
 import { Hud } from './ui/hud';
 import { backdrop } from './world/backdrop';
 import { Cave } from './world/cave';
-import { Colliders } from './world/colliders';
+import { Colliders, type Round } from './world/colliders';
 import { Effects } from './world/effects';
 import { Grass } from './world/grass';
 import { Litter } from './world/litter';
@@ -103,7 +106,7 @@ async function boot() {
 
     const input = new Input(canvas), player = new Player(colliders, hf.half - 18), orbit = new OrbitCamera(camera, colliders), hud = new Hud(hf);
     const floor = (x: number, z: number) => hf.height(x, z);
-    const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), journey = new Journey(), menu = new Menu(journey, items), friends = new Companions(scene, assets, floor), bag = new Bag(items), hotbar = new Hotbar(items), lobby = new Lobby(KITS, account), studio = await Studio.build(assets, KITS), stage = new Stage(spells, sound, (k) => orbit.shake(k));
+    const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), journey = new Journey(), menu = new Menu(journey, items), shop = new Workshop(items, journey), craft = new Craft(shop, items), friends = new Companions(scene, assets, floor), bag = new Bag(items), hotbar = new Hotbar(items), lobby = new Lobby(KITS, account), studio = await Studio.build(assets, KITS), stage = new Stage(spells, sound, (k) => orbit.shake(k));
     voice = await Voice.load(assets.heroBase(elf.id), sound);
     const actors = KITS.map((k, i) => new Actor(k, heroes[i], player, stage, scene, peak.sage, k.talk && voice));
     let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
@@ -132,10 +135,26 @@ async function boot() {
       else if (player.p.y - hf.height(player.p.x, player.p.z) < 0.5) { sound.knock(0, 0.22); stage.burst('dust', [0, 0.1, -0.5], { n: 3, size: 0.35, life: 0.7, color: [0.62, 0.57, 0.46], speed: 1.2, up: 0.4 }); }
     };
     input.press('t-pet', true);
+    /** strikes bring wood, stone and ore; a tree or rock gives five times and then rests */
+    const spent = new Map<Round, { n: number; back: number }>();
+    let blow = 0;
+    for (const a of actors) a.onStrike = () => { blow = 0.24; };
+    const harvest = () => {
+      const o = colliders.within(player.p, player.yaw, owner.ride ? 2.6 : 1.5); if (!o?.of) return;
+      const s = spent.get(o) ?? { n: 0, back: 0 }, tree = o.of === 'tree', color: RGB = tree ? [0.62, 0.42, 0.24] : [1, 0.8, 0.5]; spent.set(o, s);
+      if (time < s.back) { hud.gain('spent', '', 'Nothing left here for now', 0); return; }
+      if (++s.n >= 5) { s.n = 0; s.back = time + 150; }
+      const d = Math.max(0.3, Math.hypot(o.x - player.p.x, o.z - player.p.z) - o.r); stage.yaw = Math.atan2(o.x - player.p.x, o.z - player.p.z); stage.feet.copy(player.p);
+      sound.knock(0, tree ? 0.7 : 1); stage.burst(tree ? 'petal' : 'spark', [0, 1.1, d], { n: 12, size: tree ? 0.05 : 0.03, life: tree ? 1 : 0.5, color, speed: tree ? 2.4 : 5, up: 1, gravity: tree ? -4 : -9 }); stage.burst('dust', [0, 0.9, d], { n: 4, size: 0.4, life: 0.8, color: [0.6, 0.55, 0.46], speed: 0.8, up: 0.4 });
+      for (const [m, n] of haul(o.of, shop.tiers, Math.random)) { items.add(m, n); hud.gain(m, image(m, 'size-7'), MATERIALS[m].name, n); }
+      journey.learn(shop.exp(1)); did('harvest');
+    };
+    craft.onMade = (r) => { sound.knock(0, 0.8); sound.chime(); did('craft'); if (r.gear) refresh(); };
+    input.onCraft = () => craft.toggle(); $('#craft-open').onclick = () => { if (input.enabled) craft.toggle(); };
     const did = (deed: Deed, n?: number) => { for (const q of journey.did(deed, n)) { sound.chime(); hud.say(`Quest complete: ${q.name}`); } };
     const refresh = () => {
       const { stats } = journey;
-      hud.player(account.name, stats, journey.progress, QUESTS.filter((q) => journey.ready(q)).length); bag.show({ equip: account.profile?.equip ?? [], stats }); menu.draw(); lobby.draw(hero, stats.lv); studio.pet = journey.pet;
+      hud.player(account.name, stats, journey.progress, QUESTS.filter((q) => journey.ready(q)).length); bag.show({ equip: [...(account.profile?.equip ?? []), ...shop.worn], stats }); menu.draw(); craft.draw(); actors.forEach((a) => a.shine(SHINE[shop.tiers.sword])); lobby.draw(hero, stats.lv); studio.pet = journey.pet;
     };
     journey.onChange = refresh; refresh();
     journey.onLevel = (lv) => { hud.say(`Level ${lv}`); spells.mark('pillar', player.p.clone(), { size: 5, life: 1.6, color: [1, 0.8, 0.35] }); };
@@ -152,12 +171,12 @@ async function boot() {
       pose: () => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, speed: player.travel, vy: player.motion.vy, grounded: player.motion.grounded, swimming: player.motion.swimming, hero: KITS[hero].id, move: heroes[hero].move ?? '', moveTime: heroes[hero].moveTime, ride: owner.ride, pet: owner.pet }),
     }), guests = new Guests(scene, assets, KITS, spells, floor), company = new PartyPanel(party, account, () => player.p);
     party.onNotice = (text) => hud.say(text);
-    hud.onMap = menu.onToggle = bag.onToggle = company.onToggle = pause;
+    hud.onMap = menu.onToggle = craft.onToggle = bag.onToggle = company.onToggle = pause;
     input.onParty = () => company.toggle();
     input.onVoice = () => void company.toggleVoice();
     input.onMap = () => hud.toggleMap();
     input.onBag = hotbar.onBag = () => bag.toggle();
-    bag.onChange = () => { hotbar.draw(); menu.draw(); };
+    bag.onChange = () => { hotbar.draw(); menu.draw(); craft.draw(); };
     hotbar.onPick = (i) => { if (bag.open) bag.pick(i); else if (input.enabled) bag.use(i); };
     const choose = (i: number) => { hero = i; show(true); };
     lobby.onPick = choose; hotbar.onSwap = bag.onWardrobe = () => choose(1 - hero);
@@ -172,7 +191,7 @@ async function boot() {
     start();
 
     const buffs: { item: Item; name: string; left: number; haste: number; spring: number }[] = [];
-    const buff = (item: Item, name: string, left: number, haste: number, spring: number) => { const old = buffs.findIndex((b) => b.name === name); if (old >= 0) buffs.splice(old, 1); buffs.push({ item, name, left, haste, spring }); };
+    const buff = (item: Item, name: string, left: number, haste: number, spring: number) => { const old = buffs.findIndex((b) => b.name === name); if (old >= 0) buffs.splice(old, 1); buffs.push({ item, name, left: left * (1 + LASTING * shop.tiers.ring), haste, spring }); };
     const use: Record<Item, () => void> = {
       blossom: () => buff('blossom', 'Swift', 20, 1.3, 1), pill: () => buff('pill', 'Swift', 45, 1.6, 1), feather: () => buff('feather', 'Feather', 60, 1, Math.SQRT2),
       firework: () => { stage.yaw = orbit.yaw + Math.PI; fireworks(stage); did('firework'); }, scroll: () => void hud.flash(() => { start(); armed = true; hud.say('Sky Lake'); }),
@@ -184,10 +203,10 @@ async function boot() {
         if ((b.left -= dt) <= 0) { buffs.splice(i, 1); sound.chime(false); }
         else if (Math.random() < dt * 9) stage.burst('glow', [0, 0.5, 0], { n: 1, size: 0.05, life: 1, color: tint(ITEMS[b.item].color), speed: 0.3, up: 2, spread: 0.45, gravity: 0.5 });
       }
-      player.haste = buffs.reduce((k, b) => k * b.haste, 1); player.spring = buffs.reduce((k, b) => k * b.spring, 1); hud.buffs(buffs);
+      player.haste = buffs.reduce((k, b) => k * b.haste, 1 + PACE * shop.tiers.boots); player.spring = buffs.reduce((k, b) => k * b.spring, 1); hud.buffs(buffs);
       const got = blossoms.gather(time, player.p, pet ? PETS[journey.pet].reach : undefined);
       if (!got) return;
-      const item = loot(Math.random()); items.add(item); journey.learn(5); sound.chime(); hud.say(`+1 ${ITEMS[item].name}`); did('gather');
+      const item = loot(Math.random()); items.add(item); journey.learn(shop.exp(5)); sound.chime(); hud.say(`+1 ${ITEMS[item].name}`); did('gather');
       spells.burst('petal', got.clone().setY(got.y + 0.5), { n: 14, size: 0.06, life: 1.5, color: PINK, speed: 1.8, up: 1.2, gravity: -0.8 }); spells.mark('flash', got.clone().setY(got.y + 0.55), { size: 0.8, life: 0.4, color: PINK });
     };
 
@@ -215,11 +234,11 @@ async function boot() {
       G.uTime.value = time;
       input.update();
       if (input.takeSwap()) choose(1 - hero);
-owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeof RIDES] : undefined;
+      owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeof RIDES] : undefined;
       player.update(dt, input, orbit.yaw);
       if (riding && (rode += player.travel * dt) > 10) { did('ride', rode); rode = 0; }
       for (const a of actors) a.update(dt, Math.hypot(input.move.x, input.move.y) > 0.1, orbit.yaw, day.hours);
-      carry(dt);
+      carry(dt); if (blow > 0 && (blow -= dt) <= 0) harvest();
       spells.update(dt);
       player.apply(heroes[hero]);
       owner.yaw = player.yaw; owner.speed = player.travel; owner.pet = pet ? journey.pet : ''; friends.update(dt, owner);
@@ -304,7 +323,7 @@ owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeo
     addEventListener('visibilitychange', () => { if (document.hidden && document.body.classList.contains('playing')) void account.save(snapshot()); });
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { journey, menu, mount, friends, studio, pipe, lobby, hotbar, home, party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { renderer.info.reset(); draw(dt); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { shop, craft, journey, menu, mount, friends, studio, pipe, lobby, hotbar, home, party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { renderer.info.reset(); draw(dt); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('away'); lobby.show(false); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
@@ -331,6 +350,8 @@ owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeo
     status.textContent = list.length ? `Assets not found: ${[...new Set(list)].join(', ')}. See the README.` : `Could not load: ${(e as Error).message}`;
   }
 }
+/** light of a sword by tier; without a metal one the hero's own */
+const SHINE: (RGB | undefined)[] = [undefined, undefined, [0.6, 0.72, 0.9], [0.95, 0.97, 1], [1, 0.72, 0.2], [0.25, 0.95, 1]];
 const PINK = [1, 0.45, 0.68] as const;
 const tint = (hex: string) => new THREE.Color(hex).toArray() as [number, number, number];
 /** three phoenix bursts in the sky ahead */

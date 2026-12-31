@@ -8,33 +8,59 @@ export const ITEMS = {
 export type Item = keyof typeof ITEMS;
 export const SLOTS = Object.keys(ITEMS) as Item[];
 
-const KEY = 'bag', START: Record<Item, number> = { blossom: 3, pill: 2, feather: 2, firework: 3, scroll: 1 }, MAX = 99;
+export const MATERIALS = {
+  wood: { name: 'Wood', about: 'Strike a tree. An axe brings more.' },
+  fiber: { name: 'Fiber', about: 'Comes off the bark when you strike a tree.' },
+  stone: { name: 'Stone', about: 'Strike a rock. A pickaxe brings more.' },
+  charcoal: { name: 'Charcoal', about: 'Burnt from wood at a campfire. Feeds the furnace.' },
+  ironore: { name: 'Iron Ore', about: 'Hides in rocks. Needs a pickaxe.' },
+  silverore: { name: 'Silver Ore', about: 'Hides in rocks. Needs an iron pickaxe.' },
+  goldore: { name: 'Gold Ore', about: 'Hides in rocks. Needs a silver pickaxe.' },
+  mithrilore: { name: 'Mithril Ore', about: 'Hides in rocks. Needs a gold pickaxe.' },
+  iron: { name: 'Iron Ingot', about: 'Smelted from iron ore.' },
+  silver: { name: 'Silver Ingot', about: 'Smelted from silver ore.' },
+  gold: { name: 'Gold Ingot', about: 'Smelted from gold ore.' },
+  mithril: { name: 'Mithril Ingot', about: 'Light as silk, harder than steel.' },
+  crystal: { name: 'Crystal', about: 'Found in rocks now and then. Needs a pickaxe.' },
+  spirit: { name: 'Spirit Stone', about: 'Freed from trees and rocks by the strike of a sword.' },
+} as const;
+export type Material = keyof typeof MATERIALS;
+export type Stuff = Item | Material;
+const MATTER = Object.keys(MATERIALS) as Material[], ALL: Stuff[] = [...SLOTS, ...MATTER];
+export const isItem = (s: Stuff): s is Item => Object.hasOwn(ITEMS, s);
+export const about = (s: Stuff): { name: string; about: string } => (isItem(s) ? ITEMS[s] : MATERIALS[s]);
 
-const amount = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? Math.min(MAX, Math.max(0, Math.floor(n))) : 0; };
+const KEY = 'bag', START: Partial<Record<Stuff, number>> = { blossom: 3, pill: 2, feather: 2, firework: 3, scroll: 1 }, MAX = 99, PILE = 999;
+
+const amount = (v: unknown, i: Stuff) => { const n = Number(v); return Number.isFinite(n) ? Math.min(isItem(i) ? MAX : PILE, Math.max(0, Math.floor(n))) : 0; };
+
+const fill = (from: Partial<Record<Stuff, unknown>>) => Object.fromEntries(ALL.map((i) => [i, amount(from[i] ?? 0, i)])) as Record<Stuff, number>;
 
 /** What the heroes carry. Shared by both and kept between visits. */
 export class Inventory {
-  private count = { ...START };
+  private count = fill(START);
   onChange?: () => void;
 
   constructor() {
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Record<Item, unknown>> | null;
-      if (saved) for (const i of SLOTS) this.count[i] = amount(saved[i]);
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Record<Stuff, unknown>> | null;
+      if (saved) this.count = fill(saved);
     } catch { /* no storage or a damaged entry: start with the first bag */ }
   }
 
-  of(i: Item) { return this.count[i]; }
-  add(i: Item, n = 1) { this.set(i, this.count[i] + n); }
+  of(i: Stuff) { return this.count[i]; }
+  add(i: Stuff, n = 1) { this.set(i, this.count[i] + n); }
   /** false when there is none left */
   take(i: Item) { if (this.count[i] < 1) return false; this.set(i, this.count[i] - 1); return true; }
 
-  get all(): Record<Item, number> { return { ...this.count }; }
+  /** materials there are any of */
+  get matter() { return MATTER.filter((m) => this.count[m]); }
+  get all(): Record<Stuff, number> { return { ...this.count }; }
   /** everything at once, from an account; without it the first bag */
-  restore(from: Partial<Record<string, number>> = START) { this.count = Object.fromEntries(SLOTS.map((i) => [i, amount(from[i])])) as Record<Item, number>; this.keep(); }
+  restore(from: Partial<Record<string, number>> = START) { this.count = fill(from); this.keep(); }
 
-  private set(i: Item, n: number) {
-    this.count[i] = Math.min(MAX, n);
+  private set(i: Stuff, n: number) {
+    this.count[i] = amount(n, i);
     this.keep();
   }
 

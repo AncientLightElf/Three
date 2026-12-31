@@ -1,7 +1,7 @@
 import type { Stats } from '../core/account';
-import { ITEMS, SLOTS, type Inventory, type Item } from '../game/inventory';
+import { SLOTS, about, isItem, type Inventory, type Item, type Stuff } from '../game/inventory';
 import { BEGINNER, CLOSE, VITALS } from './hud';
-import { G, TIER, glyph, picture } from './icons';
+import { G, frame, glyph, image } from './icons';
 
 const CELLS = 30;
 /** what a piece of equipment is, judged by its name in the account; the picture is the empty slot */
@@ -22,7 +22,7 @@ export class Bag {
   /** where the hero is drawn */
   readonly stage: HTMLElement;
   private panel = document.createElement('div');
-  private picked: Item = 'blossom';
+  private picked: Stuff = 'blossom';
   private tab: Tab = 'Clothes';
   private equip: string[] = [];
 
@@ -40,7 +40,7 @@ export class Bag {
       <button class="wardrobe btn-main absolute right-(--r) bottom-[max(10px,env(safe-area-inset-bottom))] z-30 gap-2 small:min-h-9 small:px-3 small:text-sm narrow:bottom-[calc(max(8px,env(safe-area-inset-bottom))+108px)] narrow:hidden">${glyph('M5 4h6v16H5zM13 4h6v16h-6zM9 11.500v2M15 11.500v2', 'size-5')}Wardrobe</button>`;
     const $ = <T extends HTMLElement>(s: string) => p.querySelector<T>(s)!;
     this.stage = $('.stage');
-    $('.close').onclick = () => this.toggle(false); $('.wardrobe').onclick = () => this.onWardrobe?.(); $('.use').onclick = () => this.use(this.picked);
+    $('.close').onclick = () => this.toggle(false); $('.wardrobe').onclick = () => this.onWardrobe?.(); $('.use').onclick = () => { if (isItem(this.picked)) this.use(this.picked); };
     p.querySelectorAll<HTMLElement>('.tab').forEach((b) => { b.onclick = () => { this.tab = b.dataset.tab as Tab; this.draw(); }; });
     addEventListener('keydown', (e) => { if (this.open && (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyI')) { e.stopImmediatePropagation(); this.toggle(false); } }, true);
     document.body.append(p);
@@ -66,25 +66,25 @@ export class Bag {
     if (open) this.panel.querySelector<HTMLElement>('.on')?.focus({ preventScroll: true });
   }
 
-  pick(i: Item) { this.picked = i; this.draw(); }
+  pick(i: Stuff) { this.picked = i; this.draw(); }
 
   use(i: Item) { if (this.items.take(i)) { this.toggle(false); this.onUse?.(i); } }
 
   private draw() {
-    const $ = <T extends HTMLElement>(s: string) => this.panel.querySelector<T>(s)!, it = ITEMS[this.picked];
-    $('.room').textContent = `${SLOTS.filter((i) => this.items.of(i)).length}/${CELLS}`;
+    const $ = <T extends HTMLElement>(s: string) => this.panel.querySelector<T>(s)!, it = about(this.picked), all: Stuff[] = [...SLOTS, ...this.items.matter];
+    $('.room').textContent = `${all.filter((i) => this.items.of(i)).length}/${CELLS}`;
     $('.slots').replaceChildren(...Array.from({ length: CELLS }, (_, k) => {
-      const s = document.createElement('button'), i = SLOTS[k];
+      const s = document.createElement('button'), i = all[k];
       s.className = 'relative grid aspect-square place-items-center rounded-md bg-white/8 ring-2 ring-white/12 ring-inset [&.none]:opacity-45 [&.on]:outline-3 [&.on]:outline-white';
       if (!i) { s.disabled = true; return s; }
       const c = this.items.of(i);
-      s.className += ` bg-linear-to-b ${TIER[i]}`;
-      s.innerHTML = `${picture(i)}<i class="absolute right-1.5 bottom-0.5 text-lg leading-tight text-white not-italic tabular-nums drop-shadow-[0_1px_1px_rgb(0_0_0/.9)] small:right-1 small:bottom-0 small:text-sm">${c}</i>`; s.setAttribute('aria-label', `${ITEMS[i].name}, ${c}`);
+      s.className += ` bg-linear-to-b ${frame(i)}`;
+      s.innerHTML = `${image(i)}<i class="absolute right-1.5 bottom-0.5 text-lg leading-tight text-white not-italic tabular-nums drop-shadow-[0_1px_1px_rgb(0_0_0/.9)] small:right-1 small:bottom-0 small:text-sm">${c}</i>`; s.setAttribute('aria-label', `${about(i).name}, ${c}`);
       s.classList.toggle('on', i === this.picked); s.classList.toggle('none', c === 0);
-      s.onclick = () => this.pick(i); s.ondblclick = () => this.use(i);
+      s.onclick = () => this.pick(i); s.ondblclick = () => { if (isItem(i)) this.use(i); };
       return s;
     }));
-    $('.card b').textContent = it.name; $('.card p').textContent = it.about; $<HTMLButtonElement>('.use').disabled = this.items.of(this.picked) < 1;
+    $('.card b').textContent = it.name; $('.card p').textContent = it.about; const use = $<HTMLButtonElement>('.use'); use.disabled = this.items.of(this.picked) < 1; use.hidden = !isItem(this.picked);
     this.panel.querySelectorAll<HTMLElement>('.tab').forEach((b) => { const on = b.dataset.tab === this.tab; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('btn-on', on); });
     this.dress($('.wear'));
   }

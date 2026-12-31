@@ -1,4 +1,5 @@
-import type { Item } from '../game/inventory';
+import { isItem, type Item, type Material, type Stuff } from '../game/inventory';
+import type { Recipe, Station } from '../game/craft';
 
 export const glyph = (d: string, size = 'size-6', look = 'icon') => `<svg class="${look} ${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 export const G = {
@@ -44,3 +45,14 @@ export const picture = (i: Item, size = 'size-4/5') => `<svg class="${size}" vie
 export const TIER: Record<Item, string> = {
   blossom: 'from-[#7a4a86] to-[#a86aa8] ring-[#d59ad6]', pill: 'from-[#1f7a5c] to-[#3aa578] ring-[#7fe0b4]', feather: 'from-[#2a5a9c] to-[#4a86cc] ring-[#94c4f5]', firework: 'from-[#9a6420] to-[#cc9440] ring-[#f5cf80]', scroll: 'from-[#7a4a86] to-[#a86aa8] ring-[#d59ad6]',
 };
+
+/** place in the sheet of crafting pictures, 16 across and 15 down */
+const SHEET: Record<Material | Exclude<Station, 'hand'>, number> = { wood: 0, fiber: 3, stone: 5, charcoal: 10, ironore: 25, silverore: 26, goldore: 27, mithrilore: 28, iron: 35, silver: 36, gold: 37, mithril: 38, crystal: 32, spirit: 42, campfire: 189, workbench: 190, furnace: 195, smithy: 192 };
+const GEAR: Record<string, number[]> = { axe: [75, 81, 89, 97, 105], pickaxe: [76, 82, 90, 98, 106], sword: [77, 80, 88, 96, 104], boots: [140, 150, 155, 160, 165], ring: [186, 187], necklace: [185] };
+const cut = (n: number, size: string) => `<i class="block shrink-0 bg-no-repeat ${size}" style="background-image:url(${import.meta.env.BASE_URL}assets/ui/crafting.webp);background-size:1600% 1500%;background-position:${((n % 16) / 15) * 100}% ${(Math.floor(n / 16) / 14) * 100}%"></i>`;
+export const image = (s: Stuff, size = 'size-4/5') => (isItem(s) ? picture(s, size) : cut(SHEET[s], size));
+export const frame = (s: Stuff) => (isItem(s) ? TIER[s] : s === 'spirit' || s === 'mithril' || s === 'mithrilore' ? TIER.blossom : s === 'crystal' || s === 'silver' || s === 'silverore' ? TIER.feather : s === 'gold' || s === 'goldore' ? TIER.firework : 'from-[#2c6a5c] to-[#4a9480] ring-[#8fcab4]');
+export const product = (r: Recipe, size = 'size-3/4') => (r.makes ? image(r.makes[0], size) : cut(r.gear ? GEAR[r.gear[0]][r.gear[1] - 1] : SHEET[r.builds as Exclude<Station, 'hand'>], size));
+export const station = (s: Station, size: string) => (s === 'hand' ? `<svg class="${size}" viewBox="0 0 48 48" aria-hidden="true"><path fill="#eef7f5" d="M9 25c-2-3 2-6 5-3l4 4V11c0-4 5-4 5 0v9l1-12c.3-4 5.3-3.6 5 .400L28.5 21l3-10.500c1-3.6 5.7-2.3 4.9 1.300L34 23l2.6-6c1.5-3.3 5.7-1.5 4.5 1.800L37 32c-2 7-6 11-13 11-6 0-9-4-15-18z"/></svg>` : cut(SHEET[s], size));
+/** hammer and screwdriver */
+export const TOOLS = (size: string) => `<svg class="${size}" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(45 24 24)"><path d="M22 3.500h4v17h-4z" fill="#dfe8ec"/><path d="M24 3.500h2v17h-2z" fill="#a9b8c0"/><path d="M21 19h6l1.5 4h-9z" fill="#8a5a12"/><path d="M19.5 23h9v17a4.5 4.5 0 0 1-9 0z" fill="#ffc53d"/><path d="M24 23h4.500v17a4.5 4.5 0 0 1-4.5 4.500z" fill="#e09a1c"/></g><g transform="rotate(-45 24 24)"><path d="M21.5 14h5v30h-5z" fill="#c98a4e"/><path d="M24 14h2.500v30H24z" fill="#9c6330"/><path d="M13 5h20c3 0 5 2 6 6l-7-1.500V15H13z" fill="#dfe8ec"/><path d="M13 10h19v5H13z" fill="#a9b8c0"/><path d="M11 4h4v12h-4z" fill="#8797a1"/></g></svg>`;

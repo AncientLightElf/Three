@@ -10,6 +10,7 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 /** Plays a hero's kit: combo, spirit art, gestures, the effects on every move, and what the hero says about it. */
 export class Actor {
+  onStrike?: () => void;
   private trail: Trail;
   private combo = -1;
   private queued = false;
@@ -29,6 +30,9 @@ export class Actor {
   private hour = -1;
 
   constructor(readonly kit: Kit, readonly c: Character, private p: Player, private stage: Stage, scene: THREE.Scene, private sage: THREE.Vector3, private voice?: Voice) { this.trail = new Trail(c, kit, scene); }
+
+  /** colour of the weapon's trail; without one that of the hero */
+  shine(c: readonly [number, number, number] = this.kit.color) { this.trail.tint(c); }
 
   get active() { return this.c.root.parent !== null; }
 
@@ -81,7 +85,7 @@ export class Actor {
 
   private strike(i: number) {
     const s = this.kit.combo[i], { sound } = this.stage, last = i === this.kit.combo.length - 1;
-    this.emote = undefined; this.combo = i; this.queued = false; this.calm = 0; this.play(s.clip, s.cues);
+    this.emote = undefined; this.combo = i; this.queued = false; this.calm = 0; this.play(s.clip, s.cues); this.onStrike?.();
     s.swing.forEach((t, k) => sound.swing(0.8 + 0.1 * i + 0.05 * k, t)); s.knock.forEach((t) => sound.knock(t, 1.2));
     if (this.kit.talk) this.speak([this.kit.talk.strike[i]], 'angry', 'shout', true);
     this.c.face?.set('angry', 'shout', last ? 1.3 : 0.7);

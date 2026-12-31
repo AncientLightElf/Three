@@ -1,7 +1,7 @@
 import type { Stats } from '../core/account';
 import type { Item } from './inventory';
 
-export type Deed = 'gather' | 'strike' | 'art' | 'ride' | 'firework' | `visit ${string}`;
+export type Deed = 'gather' | 'strike' | 'art' | 'ride' | 'firework' | 'harvest' | 'craft' | `visit ${string}`;
 export interface Quest { id: string; name: string; about: string; deed: Deed; goal: number; exp: number; gold: number; point?: number; title?: string; item?: [Item, number]; /** can be done again and again */ again?: boolean }
 
 const visit = (id: string, name: string, place: string, about: string, exp: number, gold: number, more: Partial<Quest> = {}): Quest => ({ id, name, about, deed: `visit ${place}`, goal: 1, exp, gold, point: 1, ...more });
@@ -9,6 +9,8 @@ export const QUESTS: Quest[] = [
   { id: 'bloom', name: 'First bloom', about: 'Gather Spirit Blossoms around Sky Lake.', deed: 'gather', goal: 3, exp: 40, gold: 60, point: 1 },
   { id: 'drill', name: 'Morning drill', about: 'Strike with your weapon.', deed: 'strike', goal: 15, exp: 40, gold: 40, point: 1, title: 'Disciple' },
   { id: 'ride', name: 'Ride the wind', about: 'Travel on your mount.', deed: 'ride', goal: 400, exp: 60, gold: 80, point: 1 },
+  { id: 'harvest', name: 'Wood and stone', about: 'Strike trees and rocks to collect what they are made of.', deed: 'harvest', goal: 12, exp: 50, gold: 60, point: 1 },
+  { id: 'craft', name: 'Made by hand', about: 'Craft something under Tools & Equipment.', deed: 'craft', goal: 3, exp: 80, gold: 80, point: 1, title: 'Artisan' },
   visit('pavilion', 'Above the mist', 'Cliff Pavilion', 'Climb to the Cliff Pavilion.', 80, 100, { item: ['feather', 2] }),
   { id: 'art', name: 'Gather your qi', about: 'Perform the spirit art of your hero.', deed: 'art', goal: 5, exp: 80, gold: 60, point: 1 },
   visit('village', 'Rice and tea', 'Jade Village', 'Visit the farmers of Jade Village.', 100, 120, { item: ['pill', 2] }),
@@ -43,8 +45,8 @@ const own = <T extends object>(o: T, k: unknown): k is keyof T => typeof k === '
 export const begins = (lv: number) => 50 * lv * (lv - 1);
 export const levelAt = (exp: number) => Math.floor((1 + Math.sqrt(1 + exp / 12.5)) / 2);
 
-export interface Saved { exp: number; gold: number; point: number; title: string; done: string[]; count: Record<string, number>; owned: string[]; land: Ride; water: Ride; air: Ride; pet: Pet }
-const START: Saved = { exp: 0, gold: 0, point: 0, title: '', done: [], count: {}, owned: [], land: 'horse', water: 'monitor', air: 'sword', pet: 'pup' };
+export interface Saved { exp: number; gold: number; point: number; title: string; done: string[]; count: Record<string, number>; owned: string[]; /** gear and facilities made */ made: string[]; land: Ride; water: Ride; air: Ride; pet: Pet }
+const START: Saved = { exp: 0, gold: 0, point: 0, title: '', done: [], count: {}, owned: [], made: [], land: 'horse', water: 'monitor', air: 'sword', pet: 'pup' };
 const KEY = 'journey', whole = (v: unknown) => (Number.isFinite(v) ? Math.floor(v as number) : 0), words = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 /** Quests, experience, gold, mounts and pets. Kept on the device; what the account holds is added on top. */
@@ -100,11 +102,13 @@ export class Journey {
   /** the mount in use for land, water or air */
   ride(where: 'land' | 'water' | 'air') { return this.s[where]; }
   uses(k: Ride | Pet) { return own(RIDES, k) ? this.s[RIDES[k].where] === k : this.s.pet === k; }
+  made(id: string) { return this.s.made.includes(id); }
+  keepsake(id: string) { if (!this.made(id)) { this.s.made.push(id); this.keep(); } }
   get pet() { return this.s.pet; }
 
   private read(v: Partial<Saved> | null) {
     const c = v?.count && typeof v.count === 'object' ? v.count : {}, owned = words(v?.owned).filter((k) => own(RIDES, k) || own(PETS, k));
-    this.s = { exp: Math.max(0, whole(v?.exp)), gold: whole(v?.gold), point: Math.max(0, whole(v?.point)), title: typeof v?.title === 'string' ? v.title : '', done: words(v?.done), owned, count: Object.fromEntries(QUESTS.map((q) => [q.id, Math.max(0, whole(c[q.id]))])), land: 'horse', water: 'monitor', air: 'sword', pet: 'pup' };
+    this.s = { exp: Math.max(0, whole(v?.exp)), gold: whole(v?.gold), point: Math.max(0, whole(v?.point)), title: typeof v?.title === 'string' ? v.title : '', done: words(v?.done), owned, made: words(v?.made), count: Object.fromEntries(QUESTS.map((q) => [q.id, Math.max(0, whole(c[q.id]))])), land: 'horse', water: 'monitor', air: 'sword', pet: 'pup' };
     for (const w of ['land', 'water', 'air'] as const) { const k = v?.[w]; if (own(RIDES, k) && RIDES[k].where === w && this.owns(k)) this.s[w] = k; }
     if (own(PETS, v?.pet) && this.owns(v.pet)) this.s.pet = v.pet;
   }

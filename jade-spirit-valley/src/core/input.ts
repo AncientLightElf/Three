@@ -25,6 +25,7 @@ export class Input {
   onVoice?: () => void;
   onMount?: () => void;
   onFly?: () => void;
+  onCraft?: () => void;
   onPet?: () => void;
   onMenu?: (what: View) => void;
   onAct?: (what: Act) => void;
@@ -49,6 +50,7 @@ export class Input {
         if (e.code === 'KeyV') this.onVoice?.();
         if (e.code === 'KeyR') this.onMount?.();
         if (e.code === 'KeyX') this.onFly?.();
+        if (e.code === 'KeyZ') this.onCraft?.();
         if (e.code === 'KeyG') this.onPet?.();
         if (e.code in MENUS) this.onMenu?.(MENUS[e.code]);
         if (e.code in ACTS) this.onAct?.(ACTS[e.code]);

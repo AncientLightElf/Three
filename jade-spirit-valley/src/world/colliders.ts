@@ -6,7 +6,7 @@ import type { Heightfield } from './heightfield';
 const CELL = 8;
 /** Raised garden: superellipse |x/a|^e + |(z-cz)/b|^e = 1 in local space, walkable up to `edge`, with a pond at `water` */
 export interface Terrace { inv: THREE.Matrix4; mat: THREE.Matrix4; a: number; b: number; cz: number; e: number; edge: number; y: number; water: number }
-interface Round { x: number; z: number; y0: number; y1: number; r: number }
+export interface Round { x: number; z: number; y0: number; y1: number; r: number; /** what it is made of */ of?: 'tree' | 'rock' }
 export interface Contact { grounded: boolean; normalY: number }
 
 /** Ground, buildings (BVH per site) and round obstacles (trunks, boulders) behind one query surface. */
@@ -29,9 +29,18 @@ export class Colliders {
     this.sites.push({ bvh, box: bvh.getBoundingBox(new THREE.Box3()) });
   }
 
-  addTrunk(x: number, z: number, y: number, r: number, h: number) {
+  addTrunk(x: number, z: number, y: number, r: number, h: number, of?: Round['of']) {
     const k = this.key(x, z);
-    (this.rounds.get(k) ?? this.rounds.set(k, []).get(k)!).push({ x, z, y0: y - 1, y1: y + h, r });
+    (this.rounds.get(k) ?? this.rounds.set(k, []).get(k)!).push({ x, z, y0: y - 1, y1: y + h, r, of });
+  }
+  /** the nearest tree or rock ahead */
+  within(p: THREE.Vector3, yaw: number, reach: number) {
+    let best: Round | undefined, far = reach;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of this.rounds.get(this.key(p.x + a * CELL, p.z + b * CELL)) ?? []) {
+      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+      if (o.of && d - o.r < far && p.y < o.y1 && p.y + 2 > o.y0 && dx * Math.sin(yaw) + dz * Math.cos(yaw) > d * 0.35) { best = o; far = d - o.r; }
+    }
+    return best;
   }
   private key = (x: number, z: number) => Math.floor((x + 1200) / CELL) * 1024 + Math.floor((z + 1200) / CELL);
 

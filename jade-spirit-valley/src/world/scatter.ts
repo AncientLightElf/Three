@@ -106,7 +106,7 @@ export class Forest {
   private add(kind: Kind, p: THREE.Vector3, q: THREE.Quaternion, s: THREE.Vector3, colliders: Colliders) {
     const k = SPECIES.indexOf(kind), key = this.key(p.x, p.z), it: Item = { k, x: p.x, y: p.y, z: p.z, m: new THREE.Matrix4().compose(p, q, s) };
     (this.cells.get(key) ?? this.cells.set(key, []).get(key)!).push(it);
-    colliders.addTrunk(p.x, p.z, p.y, INFO[kind].trunk * s.x, INFO[kind].h * s.x * 0.7);
+    colliders.addTrunk(p.x, p.z, p.y, INFO[kind].trunk * s.x, INFO[kind].h * s.x * 0.7, 'tree');
     this.count++;
   }
 

@@ -18,7 +18,7 @@ export async function stones(scene: THREE.Scene, hf: Heightfield, a: Assets, sur
     o.position.set(x, y + s * (0.45 - sink * 1.6), z); o.quaternion.setFromUnitVectors(_y, n.lerp(_y, 0.5).normalize()); o.rotateY(h(i * 3) * 6.28); o.scale.set(s, s * (0.75 + 0.5 * h(i + 0.3)), s * (0.8 + 0.4 * h(i + 0.7))); o.updateMatrix();
     const t = Math.min(tiles - 1, Math.floor((x + 1024) / T)) + Math.min(tiles - 1, Math.floor((z + 1024) / T)) * tiles, k = (i % 3) + (s < 0.85 ? 3 : 0);
     ((lists[t] ??= [[], [], [], [], [], []])[k]).push(o.matrix.clone());
-    if (s > 0.55) c.addTrunk(x, z, y - s, s * 0.85, s * 1.9);
+    if (s > 0.55) c.addTrunk(x, z, y - s, s * 0.85, s * 1.9, 'rock');
   };
   let id = 0;
   for (const ch of hf.layout.channels) for (let i = 1; i < ch.z.length; i++) for (let k = 0; k < 4; k++) {

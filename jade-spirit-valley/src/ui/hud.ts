@@ -59,7 +59,7 @@ export class Hud {
   constructor(private hf: Heightfield) {
     const L = hf.layout, z = (n: string, x: number, zz: number, r: number) => ({ n, x, z: zz, r });
     this.mini.width = this.mini.height = 176 * Math.min(2, devicePixelRatio);
-    this.map = this.render(); el('div', 'vitals', 'pointer-events-none fixed top-(--t) right-[calc(var(--r)+68px)] z-20 flex gap-3 small:right-[calc(var(--r)+52px)] small:gap-1.5 narrow:ingame:top-[calc(var(--t)+52px)] narrow:ingame:right-(--r) narrow:ingame:flex-col off:invisible', ring('HP', '#35d07f', G.heart, '#f2584e', 'MP') + ring('Hungry', '#f5c842', G.meat, '#f0c05a') + ring('Thirsty', '#35d07f', G.drop, '#5fe0d8'));
+    this.map = this.render(); el('div', 'vitals', 'pointer-events-none fixed top-(--t) right-[calc(var(--r)+68px)] z-20 flex gap-3 small:right-[calc(var(--r)+52px)] small:gap-1.5 [body.crafting_&]:z-40 narrow:[body.crafting_&]:hidden narrow:ingame:top-[calc(var(--t)+104px)] narrow:ingame:right-(--r) narrow:ingame:flex-col off:invisible', ring('HP', '#35d07f', G.heart, '#f2584e', 'MP') + ring('Hungry', '#f5c842', G.meat, '#f0c05a') + ring('Thirsty', '#35d07f', G.drop, '#5fe0d8'));
     this.corner.append(this.mini, this.clock, this.spot); 
     this.tools.querySelector<HTMLElement>('#map-open')!.onclick = () => this.toggleMap(true); this.tools.querySelector<HTMLElement>('#home')!.onclick = () => this.onHome?.();
     this.zones = [
@@ -168,6 +168,15 @@ export class Hud {
     if (hit !== this.zone) { this.zone = hit; this.spot.firstElementChild!.textContent = hit || 'Wilderness'; if (hit) { this.unlocked.add(hit); this.say(hit); this.onZone?.(hit); } }
     if (this.mapOpen) this.drawWorld(x, z, heading);
   }
+
+  /** what was just collected, above the quick items; the same thing adds up */
+  gain(id: string, picture: string, name: string, n: number) {
+    let row = this.gains.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    if (row) n += Number(row.dataset.n); else { row = document.createElement('div'); row.dataset.id = id; row.className = 'chip flex items-center gap-2 rounded-full py-0.5 pr-3 pl-1.5 text-sm'; this.gains.append(row); }
+    row.dataset.n = String(n); row.innerHTML = `${picture}${n ? `+${n} ` : ''}${name}`; clearTimeout(this.fading.get(id)); this.fading.set(id, setTimeout(() => row.remove(), 2600));
+  }
+  private gains = el('div', 'gains', 'pointer-events-none fixed bottom-[calc(var(--b)+66px)] left-1/2 z-10 grid -translate-x-1/2 justify-items-center gap-1 idle:hidden', '');
+  private fading = new Map<string, ReturnType<typeof setTimeout>>();
 
   say(text: string) {
     this.place.textContent = text;

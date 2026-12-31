@@ -44,6 +44,10 @@
 @utility bag-grid { display: grid; grid-template: 'head head head' auto 'slots wear stage' minmax(0, 1fr) 'slots card card' auto / minmax(0, 1.25fr) auto minmax(0, 1fr);
   header { grid-area: head; }
   @media (max-width: 560px) { grid-template: 'head head' auto 'wear stage' auto 'stats stats' auto 'card card' auto 'slots slots' minmax(0, 1fr) / auto minmax(0, 1fr); } }
+@utility craft-grid { grid-template: 'rail list detail' minmax(0, 1fr) / auto minmax(0, 1.05fr) minmax(0, 1fr);
+  @media (max-width: 560px) { grid-template: 'rail list' minmax(0, 1fr) 'detail detail' minmax(17rem, auto) / auto minmax(0, 1fr); } }
+/* four corners around the facility in use */
+@utility bracket { &.on { --c: #ffd75e; background: linear-gradient(var(--c) 0 0) 0 0 / 14px 4px, linear-gradient(var(--c) 0 0) 0 0 / 4px 14px, linear-gradient(var(--c) 0 0) 100% 0 / 14px 4px, linear-gradient(var(--c) 0 0) 100% 0 / 4px 14px, linear-gradient(var(--c) 0 0) 0 100% / 14px 4px, linear-gradient(var(--c) 0 0) 0 100% / 4px 14px, linear-gradient(var(--c) 0 0) 100% 100% / 14px 4px, linear-gradient(var(--c) 0 0) 100% 100% / 4px 14px; background-repeat: no-repeat; } }
 @utility veil { @apply fixed inset-0 z-10 bg-black/55; }
 @utility field { @apply min-h-11 w-full min-w-0 rounded-md bg-black/25 px-3 text-base text-mist ring-1 ring-mist/25 scheme-dark ring-inset focus:ring-2 focus:ring-celadon focus:outline-none; }
 @utility pad { @apply pointer-events-auto absolute grid size-11 touch-none place-items-center rounded-full bg-[#23303a]/65 text-white/90 ring-2 ring-white/20 transition-transform ring-inset active:scale-90 motion-reduce:transition-none; }

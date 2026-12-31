@@ -46,8 +46,8 @@ export async function showcase(scene: THREE.Scene, hf: Heightfield, a: Assets, s
       const size = (0.32 + 0.42 * hash(s + 0.2)) * scale, m = new THREE.Matrix4().compose(hit.point.setY(hit.point.y - 0.5), new THREE.Quaternion().setFromAxisAngle(_down, hash(s + 0.7) * 6.28), new THREE.Vector3().setScalar(size));
       for (const [k, g] of pine) grown[k].push(g.clone().applyMatrix4(m));
     }
-    if (name === 'peach') colliders.addTrunk(x, z, y, 0.42 * scale, 2);
-    else if (name !== 'karst_wall') for (let i = 0; i < 9; i++) { const d = i ? 7 * scale : 0, t = i * 0.785; colliders.addTrunk(x + Math.cos(t) * d, z + Math.sin(t) * d, y - 9, 3.4 * scale, 40); }
+    if (name === 'peach') colliders.addTrunk(x, z, y, 0.42 * scale, 2, 'tree');
+    else if (name !== 'karst_wall') for (let i = 0; i < 9; i++) { const d = i ? 7 * scale : 0, t = i * 0.785; colliders.addTrunk(x + Math.cos(t) * d, z + Math.sin(t) * d, y - 9, 3.4 * scale, 40, 'rock'); }
   }
   for (const [k, mat] of [['leaf', leaf], ['bark', a.materials.bark]] as const) if (grown[k].length) { const m = new THREE.Mesh(mergeGeometries(grown[k]), mat); m.receiveShadow = true; scene.add(m); }
 }

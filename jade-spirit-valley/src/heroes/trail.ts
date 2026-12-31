@@ -32,6 +32,9 @@ export class Trail {
     this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
 
+  /** the light of another weapon */
+  tint(c: readonly [number, number, number]) { ((this.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Vector3).set(...c); }
+
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 
   update(dt: number, on: boolean) {

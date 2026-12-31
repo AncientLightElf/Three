@@ -37,6 +37,7 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | X | ikon sayap | mount terbang; Jump = naik lebih tinggi |
 | G | ikon tapak | panggil/istirahatkan pet |
 | Q / O / K | ikon di bawah nama | quest / shop / info |
+| Z | ikon palu dan obeng | Tools & Equipment: crafting |
 | M | tap minimap | peta dunia; tap peta untuk memasang penanda arah, tap lagi untuk menghapus |
 | T | tap jam | percepat waktu |
 | N | – | suara hidup / mati |
@@ -71,7 +72,7 @@ src/
   heroes/            satu file per hero: elf.ts, inosuke.ts (jurus, emote, efek, dialog); kit.ts (tipe),
                      actor.ts (menjalankan kit), trail.ts (jejak senjata)
   fx/                spells.ts: semua efek dalam 2 draw call
-  game/              inventory, journey (quest, EXP, gold, mount, pet)
+  game/              inventory, journey (quest, EXP, gold, mount, pet), craft (resep, fasilitas, hasil tebang dan tambang)
   player/            character (animasi), player (fisika), camera, face, voice
   style.css          Tailwind CSS 4: warna, varian, dan komponen UI bersama
   ui/                lobby, HUD (minimap, ring status, hotbar), peta, menu portal, bag

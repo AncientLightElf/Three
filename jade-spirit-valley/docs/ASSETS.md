@@ -36,6 +36,7 @@ Klip idle, walk, run, jump, fall, land di dalam kedua GLB: Mixamo lewat contoh t
 |---|---|---|---|
 | `horse` | "Horse" oleh MAXDESIGN-3D (Sketchfab), lewat repo `AF` | CC BY 4.0, wajib atribusi | tidak diubah dari `AF` (dikompres, klip dipilih di sana) |
 | `stag`, `wolf`, `monitor`, `roc`, `lion`, `pup`, `lizard`, `crane` | `xiuxian-clay-models` oleh gaojing-ops (GitHub), lewat repo `AF` | CC BY 4.0, wajib atribusi | tidak diubah dari `AF` (rangka, animasi, dan kompresi dibuat di sana); thumbnail `.webp` dirender dari modelnya |
+| `crafting` | lembar ikon item dari repo `AF` milik pemilik game (`portraits/items.webp`), dirender dari model prosedural di sana | milik sendiri | tidak diubah |
 | `qingyun_emperor` | `hero-azure` dari repo `xianxia` | **asal dan lisensi tidak tercatat di repo sumber; pastikan sebelum rilis publik** | pose duduk, jubah dan rambut baru (`tools/blender/actors.py`) |
 | `qingyun_crane` | bangau dari repo `xianxia` | sama seperti di atas | tidak diubah |
 | `qingyun_fox`, `qingyun_wolf` | rubah dan serigala dari repo `3d` (dibuat skrip) | milik proyek; animasi asal Quaternius CC0 tidak dipakai | pose rebah, sembilan ekor, tanduk, surai, kalung (`tools/blender/actors.py`) |
