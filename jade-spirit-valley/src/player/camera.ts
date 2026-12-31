@@ -9,8 +9,12 @@ export class OrbitCamera {
   dist = 4.6;
   private cur = 4.6;
   private focus = new THREE.Vector3();
+  private shock = 0;
+  private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(readonly cam: THREE.PerspectiveCamera, private c: Colliders) {}
+
+  shake(power: number) { if (!this.calm) this.shock = Math.min(1, this.shock + power); }
 
   snap(eye: THREE.Vector3) { this.focus.copy(eye); this.cur = this.dist; }
 
@@ -29,6 +33,10 @@ export class OrbitCamera {
     const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.water(p), g = this.c.ground(p);
     p.y = Math.max(p.y, g + 0.25, w > -99 ? w + 0.28 : -1e9);
     this.cam.lookAt(_o);
+    if (this.shock > 0.01) {
+      this.shock *= Math.exp(-dt * 6); const t = performance.now() / 1000, a = this.shock * this.shock * 0.045;
+      this.cam.rotateX(Math.sin(t * 71) * a); this.cam.rotateY(Math.sin(t * 59 + 1) * a); this.cam.rotateZ(Math.sin(t * 47 + 2) * a * 0.6);
+    }
     const fov = 56 + 7 * THREE.MathUtils.smoothstep(speed, 3.4, 6.6) + (this.cam.aspect < 1 ? 14 : 0);
     if (Math.abs(this.cam.fov - fov) > 0.02) { this.cam.fov += (fov - this.cam.fov) * (1 - Math.exp(-dt * 5)); this.cam.updateProjectionMatrix(); }
   }

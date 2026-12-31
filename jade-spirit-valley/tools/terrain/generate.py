@@ -220,8 +220,8 @@ hill = CY + 62 * (.22 * ss(1.15, .86, hq) + .30 * ss(.84, .76, hq) + .26 * ss(.6
 cq = np.hypot((X - 12) / 150, (Z + 72) / 88) + .05 * noise(X, Z, 40, 153); pc = ss(1.35, 1.0, cq) * ss(2, 10, edge)
 TERR = 150.0; ramp = CY + (TERR - CY) * np.clip((-150 - Z) / 78, 0, 1)
 pr = ss(16, 9, np.abs(X - TX)) * ((Z < -148) & (Z > -232)); ptt = ss(40, 30, np.abs(X - TX)) * ss(-228, -231, Z) * ss(-304, -296, Z)
-PORTALS = [("Kota Aldermoor", MX + 52, MZ + 34, 0.), ("Paviliun Tebing", PX + 34, PZ - 30, 0.), ("Desa Giok", VX - 58, VZ - 30, 0.), ("Pelabuhan", TWX - 62, TWZ - 34, 0.),
-           ("Danau Barat", -372., -128., 0.), ("Bibir Kawah", VOLC[0] + 6, VOLC[1] + RIM + 10, 0.), ("Sawah Muara", 232., 566., 0.), ("Kota Pohon Dunia", -44., -30., 0.)]
+PORTALS = [("Aldermoor", MX + 52, MZ + 34, 0.), ("Cliff Pavilion", PX + 34, PZ - 30, 0.), ("Jade Village", VX - 58, VZ - 30, 0.), ("East Bay Harbor", TWX - 62, TWZ - 34, 0.),
+           ("West Lake", -372., -128., 0.), ("Crater Rim", VOLC[0] + 6, VOLC[1] + RIM + 10, 0.), ("Delta Paddies", 232., 566., 0.), ("World Tree City", -44., -30., 0.)]
 
 # --- erosion -----------------------------------------------------------------------------------
 @nb.njit(cache=False)
@@ -432,7 +432,7 @@ path_mask = np.maximum(path_mask, city * (.62 + .38 * ss(-.25, .05, noise(X, Z, 
 PORT = []
 for nm, qx, qz, _ in PORTALS:
     qy = float(samp(h, np.array([[qx, qz]]))[0]); d = np.hypot(X - qx, Z - qz); f = ss(12, 5.5, d); h = h * (1 - f) + qy * f
-    path_mask = np.maximum(path_mask, ss(5.5, 4.2, d) * (nm != "Bibir Kawah")); PORT.append([nm, round(qx, 2), round(qy, 2), round(qz, 2)])
+    path_mask = np.maximum(path_mask, ss(5.5, 4.2, d) * (nm != "Crater Rim")); PORT.append([nm, round(qx, 2), round(qy, 2), round(qz, 2)])
 top = ss(15, 11, np.hypot(X - PX, Z - PZ)); h = h * (1 - top) + plat * top
 for m in (paddy, tilled, canal): m *= 1 - path_mask
 

@@ -16,9 +16,9 @@ export class Voice {
   }
 
   static async load(base: string, sound: Soundscape) {
-    const r = await fetch(`${base}elf_lines.json`);
-    if (!r.ok) throw new Error('elf_lines.json');
-    return new Voice(new Map(((await r.json()) as Line[]).map((l) => [l.id, l])), `${base}elf_voice.mp3`, sound);
+    const r = await fetch(`${base}lines.json`);
+    if (!r.ok) throw new Error(`${base}lines.json`);
+    return new Voice(new Map(((await r.json()) as Line[]).map((l) => [l.id, l])), `${base}voice.mp3`, sound);
   }
 
   /** after a user gesture: fetch and decode in the background */

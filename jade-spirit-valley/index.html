@@ -1,65 +1,50 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#09100d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Immortal Realm" />
+    <meta name="apple-mobile-web-app-title" content="Xian Xia" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/192.png" />
     <link rel="apple-touch-icon" href="/icons/180.png" />
-    <title>Immortal Cultivations Realm</title>
+    <title>Xian Xia</title>
     <link rel="preload" as="image" href="/assets/ui/loading.webp" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="view" tabindex="0" aria-label="Dunia 3D Immortal Cultivations Realm"></canvas>
+    <canvas id="view" tabindex="0" aria-label="Xian Xia 3D world"></canvas>
     <div id="intro">
-      <h1>Immortal Cultivations Realm</h1>
+      <h1>Xian Xia</h1>
       <div id="bar"><i></i></div>
-      <p id="status" role="status">Memuat dunia…</p>
-      <button id="enter" hidden>Masuk ke dunia</button>
-      <label id="graphics">Grafis:
+      <p id="status" role="status">Loading the world…</p>
+      <button id="enter" hidden>Enter the world</button>
+      <label id="graphics">Graphics:
         <select>
-          <option value="low">Ringan</option>
-          <option value="medium">Sedang</option>
-          <option value="high">Tinggi</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
           <option value="ultra">Ultra</option>
         </select>
       </label>
-      <nav id="downloads" aria-label="Unduh game">
-        <span>Unduh:</span>
-        <a data-os="android" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm.apk">Android</a>
-        <a data-os="windows" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-windows.exe">Windows</a>
+      <nav id="downloads" aria-label="Download the game">
+        <span>Download:</span>
+        <a data-os="android" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/xian-xia.apk">Android</a>
         <button type="button" data-os="ios" id="ios">iPhone</button>
       </nav>
-      <dl>
-        <div><dt>W A S D</dt><dd>Berjalan</dd></div>
-        <div><dt>Mouse</dt><dd>Melihat sekeliling</dd></div>
-        <div><dt>Shift</dt><dd>Sprint</dd></div>
-        <div><dt>Spasi</dt><dd>Lompat</dd></div>
-        <div><dt>Klik kiri / J</dt><dd>Jurus tongkat (4 pukulan)</dd></div>
-        <div><dt>Klik kanan / F</dt><dd>Jurus panjang</dd></div>
-        <div><dt>1–6</dt><dd>Menari, kibas rambut, marah, malu, menggoda, yandere</dd></div>
-        <div><dt>E</dt><dd>Ngobrol</dd></div>
-        <div><dt>C</dt><dd>Ganti karakter</dd></div>
-        <div><dt>M</dt><dd>Peta</dd></div>
-        <div><dt>T</dt><dd>Percepat waktu</dd></div>
-        <div><dt>Scroll</dt><dd>Jarak kamera</dd></div>
-      </dl>
-      <details><summary>Lisensi</summary>Karakter: “FENWILLOW” oleh Atahan3D dan “Inosuke free fire original rig” oleh rocklee.ff, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dimodifikasi. Suara: VOICEVOX:九州そら.</details>
+      <details><summary>Licences</summary>Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</details>
     </div>
     <dialog id="ios-help" aria-labelledby="ios-title">
-      <h2 id="ios-title">Pasang di iPhone atau iPad</h2>
+      <h2 id="ios-title">Install on iPhone or iPad</h2>
       <ol>
-        <li>Buka halaman ini di Safari.</li>
-        <li>Ketuk <b>Bagikan</b>. Kalau tidak terlihat, ketuk <b>•••</b> dulu.</li>
-        <li>Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.</li>
-        <li>Buka dari ikonnya dan masuk ke dunia sekali. Setelah itu bisa dimainkan offline.</li>
+        <li>Open this page in Safari.</li>
+        <li>Tap <b>Share</b>. If you do not see it, tap <b>•••</b> first.</li>
+        <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+        <li>Open it from its icon and enter the world once. After that it also works offline.</li>
       </ol>
-      <form method="dialog"><button>Mengerti</button></form>
+      <form method="dialog"><button>Got it</button></form>
     </dialog>
     <pre id="debug" hidden></pre>
     <script type="module" src="/src/main.ts"></script>

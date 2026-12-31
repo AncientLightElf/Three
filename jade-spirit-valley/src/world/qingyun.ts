@@ -19,7 +19,7 @@ interface Plan {
   water: { p: number[]; i: number[] };
 }
 
-export const NAME = 'Puncak Qingyun';
+export const NAME = 'Qingyun Peak';
 /** terrace centre on top of the blade; local -z looks into the sunset */
 const X = -222, Y = 575, Z = -736, YAW = Math.PI + 0.477, CLOUD = 526;
 export const PEAK = [X, Z] as const;

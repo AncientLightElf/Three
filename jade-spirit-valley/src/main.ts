@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 import { Assets, foliageMaterial } from './core/assets';
-import { Input } from './core/input';
+import { Input, type Act } from './core/input';
 import { Pipeline } from './core/pipeline';
 import { changeQuality, guardLoad, isTouch, loadSurvived, pickQuality } from './core/quality';
 import { DynamicResolution } from './core/resolution';
 import { Character } from './player/character';
 import { OrbitCamera } from './player/camera';
-import { EMOTES, Persona, type Emote } from './player/persona';
 import { Player } from './player/player';
 import { Voice } from './player/voice';
+import { Spells } from './fx/spells';
+import { Inventory, loot, ITEMS, type Item } from './game/inventory';
+import { Actor } from './heroes/actor';
+import { elf } from './heroes/elf';
+import { inosuke } from './heroes/inosuke';
+import { Stage, type Kit } from './heroes/kit';
+import { Bag } from './ui/bag';
+import { Blossoms } from './world/blossoms';
 import { G, installGlobals } from './shaders/globals';
 import { Hud } from './ui/hud';
 import { backdrop } from './world/backdrop';
@@ -31,6 +38,7 @@ import { Ambience } from './world/ambience';
 import { Soundscape } from './core/audio';
 import { isInstalled, isIOS, keepOffline } from './core/ios';
 
+const KITS: Kit[] = [elf, inosuke];
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
@@ -63,8 +71,8 @@ async function boot() {
     const terrain = new Terrain(hf, surf, q.lod, cliff, q.cliffDetail);
     scene.add(terrain.group);
     backdrop(scene, hf, surf);
-    const [elf, inosuke] = await Promise.all([Character.load(assets, 'elf'), Character.load(assets, 'inosuke'), marks.build()]);
-    status.textContent = 'Menumbuhkan hutan…';
+    const [heroes] = await Promise.all([Promise.all(KITS.map((k) => Character.load(assets, k.id))), marks.build()]);
+    status.textContent = 'Growing the forest…';
     await new Promise((r) => setTimeout(r));
     const cave = new Cave(scene, hf, surf, assets, colliders), forest = new Forest(scene, hf, q, marks.blocked);
     await forest.build(assets, atlas, leaf, colliders, renderer);
@@ -80,20 +88,45 @@ async function boot() {
     scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enableAll(); });
 
     const input = new Input(canvas), player = new Player(colliders, hf.half - 18), orbit = new OrbitCamera(camera, colliders), hud = new Hud(hf);
-    const persona = new Persona(elf, player, await Voice.load(assets.voiceBase, sound).then((v) => (voice = v)), sound, scene, peak.sage);
-    const heroes = [elf, inosuke];
+    const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), bag = new Bag(items), stage = new Stage(spells, sound, (k) => orbit.shake(k));
+    voice = await Voice.load(assets.heroBase(elf.id), sound);
+    const actors = KITS.map((k, i) => new Actor(k, heroes[i], player, stage, scene, peak.sage, k.talk && voice));
     let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
-    const show = () => { heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); document.body.classList.toggle('no-staff', !persona.active); };
+    const show = () => { heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); const { kit } = actors[hero]; input.menu([...kit.emotes.map((e, i): [string, Act] => [e.label, i]), ...(kit.talk ? [['Talk', 'chat'] as [string, Act]] : [])]); };
     show();
     day.hours = Number(params.get('t') ?? 9.2);
     const fast = () => (rate = rate === 1 ? 40 : 1);
     input.onFast = hud.onFast = fast;
-    input.onAct = (a) => { if (hud.menuOpen) return; if (a === 'hit') persona.attack(); else if (a === 'form') persona.form(); else if (a === 'chat') persona.chat(day.hours); else if (a in EMOTES) persona.express(a as Emote); };
-    hud.onZone = (n) => persona.enter(n);
+    input.onAct = (a) => { const me = actors[hero]; if (a === 'hit') me.attack(); else if (a === 'art') me.art(); else if (a === 'chat') me.chat(day.hours); else me.express(a); };
+    hud.onZone = (n) => actors[hero].enter(n);
+    hud.dots = blossoms.spots;
+    const pause = (open: boolean) => { input.enabled = !open; if (open) document.exitPointerLock?.(); else input.lock(); };
+    hud.onMap = bag.onToggle = pause;
     input.onMap = () => hud.toggleMap();
-    input.onMute = () => hud.say(sound.toggle() ? 'Suara mati' : 'Suara hidup');
+    input.onBag = () => bag.toggle();
+    input.onMute = () => hud.say(sound.toggle() ? 'Sound off' : 'Sound on');
     const spawn = hf.layout.spawn, start = () => { player.place(spawn[0], spawn[1], hf.layout.spawnYaw + Math.PI); orbit.yaw = hf.layout.spawnYaw; orbit.snap(player.eye); };
     start();
+
+    const buffs: { item: Item; name: string; left: number; haste: number; spring: number }[] = [];
+    const buff = (item: Item, name: string, left: number, haste: number, spring: number) => { const old = buffs.findIndex((b) => b.name === name); if (old >= 0) buffs.splice(old, 1); buffs.push({ item, name, left, haste, spring }); };
+    const use: Record<Item, () => void> = {
+      blossom: () => buff('blossom', 'Swift', 20, 1.3, 1), pill: () => buff('pill', 'Swift', 45, 1.6, 1), feather: () => buff('feather', 'Feather', 60, 1, Math.SQRT2),
+      firework: () => { stage.yaw = orbit.yaw + Math.PI; fireworks(stage); }, scroll: () => void hud.flash(() => { start(); armed = true; hud.say('Sky Lake'); }),
+    };
+    bag.onUse = (i) => { stage.yaw = player.yaw; stage.feet.copy(player.p); sound.chime(); const color = tint(ITEMS[i].color); stage.mark('pillar', [0, 0, 0], { size: 4, life: 1, color }); stage.mark('bloom', [0, 0, 0], { size: 1.8, life: 1.2, color }); use[i](); };
+    const carry = (dt: number) => {
+      for (let i = buffs.length - 1; i >= 0; i--) {
+        const b = buffs[i];
+        if ((b.left -= dt) <= 0) { buffs.splice(i, 1); sound.chime(false); }
+        else if (Math.random() < dt * 9) stage.burst('glow', [0, 0.5, 0], { n: 1, size: 0.05, life: 1, color: tint(ITEMS[b.item].color), speed: 0.3, up: 2, spread: 0.45, gravity: 0.5 });
+      }
+      player.haste = buffs.reduce((k, b) => k * b.haste, 1); player.spring = buffs.reduce((k, b) => k * b.spring, 1); hud.buffs(buffs);
+      const got = blossoms.gather(time, player.p);
+      if (!got) return;
+      const item = loot(Math.random()); items.add(item); sound.chime(); hud.say(`+1 ${ITEMS[item].name}`);
+      spells.burst('petal', got.clone().setY(got.y + 0.5), { n: 14, size: 0.06, life: 1.5, color: PINK, speed: 1.8, up: 1.2, gravity: -0.8 }); spells.mark('flash', got.clone().setY(got.y + 0.55), { size: 0.8, life: 0.4, color: PINK });
+    };
 
     const teleport = (i: number) => hud.flash(() => {
       const [name, x, y, z] = hf.layout.portals[i];
@@ -105,7 +138,7 @@ async function boot() {
       if (i < 0) { if (!hf.layout.portals.some(([, x, , z]) => Math.hypot(player.p.x - x, player.p.z - z) < 3)) armed = true; return; }
       if (!armed || hud.menuOpen) return;
       armed = false; input.enabled = false; document.exitPointerLock?.();
-      persona.portal();
+      actors[hero].portal();
       hud.openPortal(i, (to) => void teleport(to), () => { input.enabled = true; input.lock(); });
     };
 
@@ -120,11 +153,13 @@ async function boot() {
       input.update();
       if (input.takeSwap()) { hero = 1 - hero; show(); }
       player.update(dt, input, orbit.yaw);
-      persona.update(dt, Math.hypot(input.move.x, input.move.y) > 0.1, orbit.yaw, day.hours);
+      for (const a of actors) a.update(dt, Math.hypot(input.move.x, input.move.y) > 0.1, orbit.yaw, day.hours);
+      carry(dt);
+      spells.update(dt);
       player.apply(heroes[hero]);
       heroes[hero].update(dt, player.motion);
       if (input.enabled) checkPortals();
-      if (player.atBorder && time > warned) { warned = time + 12; hud.say('Jalan ini berlanjut ke wilayah benua berikutnya'); if (persona.active) persona.border(); }
+      if (player.atBorder && time > warned) { warned = time + 12; hud.say('This road leads on to the next region of the continent'); actors[hero].border(); }
       if (!free) orbit.update(dt, input, player.eye, player.motion.speed);
     };
     const world = (dt: number) => {
@@ -153,11 +188,11 @@ async function boot() {
       renderer.info.autoReset = false; renderer.info.reset();
       pipe.render(scene, camera);
       acc += Math.min(1, real); frames++;
-      if (acc > 0.5) { if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}  ${canvas.width}x${canvas.height}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} pohon`; acc = frames = 0; }
+      if (acc > 0.5) { if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}  ${canvas.width}x${canvas.height}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} trees`; acc = frames = 0; }
     };
     /** Look at every place once behind the loading screen, so that shaders, textures and meshes are ready before the player gets there. */
     const warmUp = async () => {
-      status.textContent = 'Menyiapkan pemandangan…';
+      status.textContent = 'Preparing the scenery…';
       const [x, z] = hf.layout.spawn, stops = [[x, hf.height(x, z), z], ...hf.layout.portals.map(([, px, py, pz]) => [px, py, pz])];
       free = true; pipe.setSize(64, 36);
       const fov = camera.fov; camera.fov = 110; camera.updateProjectionMatrix(); // two views see all around
@@ -168,10 +203,11 @@ async function boot() {
       }
       free = false; camera.fov = fov; start(); step(1 / 60); resize(); world(0); pipe.render(scene, camera);
     };
+    spells.prime();
     if (!params.has('test') || params.has('warm')) await warmUp();
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { player, persona, elf, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { player, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
@@ -182,16 +218,26 @@ async function boot() {
     setTimeout(loadSurvived, 20000);
 
     intro.classList.remove('loading');
-    status.textContent = isTouch ? 'Geser sisi kiri untuk berjalan, sisi kanan untuk melihat.' : 'Klik untuk mengunci mouse. Esc untuk melepas.';
-    if (lowered) status.textContent = 'Grafis diturunkan ke Ringan karena perangkat kehabisan memori. ' + status.textContent;
+    status.textContent = isTouch ? 'Drag on the left to walk, on the right to look around.' : 'Click to capture the mouse, Esc to release it.';
+    if (lowered) status.textContent = 'Graphics were set to Low because the device ran out of memory. ' + status.textContent;
     enter.hidden = false; enter.focus();
     void keepOffline().catch(() => undefined);
-    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => persona.greet(day.hours)); };
+    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => actors[hero].greet(day.hours)); };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);
-    status.textContent = list.length ? `Aset tidak ditemukan: ${[...new Set(list)].join(', ')}. Lihat README bagian Aset.` : `Gagal memuat: ${(e as Error).message}`;
+    status.textContent = list.length ? `Assets not found: ${[...new Set(list)].join(', ')}. See the README.` : `Could not load: ${(e as Error).message}`;
   }
 }
+const PINK = [1, 0.45, 0.68] as const;
+const tint = (hex: string) => new THREE.Color(hex).toArray() as [number, number, number];
+/** three phoenix bursts in the sky ahead */
+const fireworks = (s: Stage) => ([[-13, 17, 44, 0], [12, 20, 47, 0.6], [0, 24, 45, 1.25]] as const).forEach(([x, y, z, wait], i) => {
+  const color = ([[1, 0.42, 0.1], [1, 0.75, 0.3], [0.3, 1, 0.7]] as const)[i];
+  s.burst('spark', [0, 1.5, 0.5], { n: 10, size: 0.05, life: 0.8, color, speed: 0.6, push: [x * 1.8, y * 1.8, z * 1.8], drag: 1, delay: wait });
+  s.mark('flash', [x, y, z], { size: 13, life: 0.9, color, delay: wait + 0.8 });
+  s.burst('spark', [x, y, z], { n: 70, size: 0.13, life: 2.2, color, speed: 15, up: 1, gravity: -4, drag: 1.4, delay: wait + 0.8 });
+  s.burst('glow', [x, y, z], { n: 40, size: 0.4, life: 2.8, color, speed: 9, up: 1, gravity: -2, drag: 1.2, delay: wait + 0.85 });
+});
 const _f = new THREE.Vector3(), _g = new THREE.Vector3();
 void boot();

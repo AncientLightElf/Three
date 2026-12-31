@@ -1,6 +1,6 @@
 """Voice sprite for the elf, spoken by VOICEVOX (credit required: "VOICEVOX:九州そら").
 usage: start the VOICEVOX engine, then  python generate.py <outdir> [http://127.0.0.1:50021]
-lines.json: [id, tone, text, reading with ' after the accented mora or "", romaji, Indonesian]"""
+lines.json: [id, tone, text, reading with ' after the accented mora or "", romaji, English]"""
 import io
 import json
 import sys
@@ -24,7 +24,7 @@ def post(path, body=None, **q):
 
 
 sprite, lines, at = [], [], 0.
-for key, tone, text, kana, romaji, indo in json.loads((Path(__file__).parent / "lines.json").read_text()):
+for key, tone, text, kana, romaji, english in json.loads((Path(__file__).parent / "lines.json").read_text()):
     style, speed, pitch, tune = TONE[tone]
     q = json.loads(post("audio_query", text=text, speaker=style))
     if kana: q["accent_phrases"] = json.loads(post("accent_phrases", text=kana, speaker=style, is_kana="true"))
@@ -33,7 +33,7 @@ for key, tone, text, kana, romaji, indo in json.loads((Path(__file__).parent / "
     q |= dict(speedScale=speed, pitchScale=pitch, intonationScale=tune, prePhonemeLength=.03, postPhonemeLength=.08, outputSamplingRate=RATE, outputStereo=False)
     y, _ = sf.read(io.BytesIO(post("synthesis", q, speaker=style, enable_interrogative_upspeak="true")))
     y *= {"whisper": .11, "shout": .16}.get(tone, .14) / np.sqrt((y[np.abs(y) > .01] ** 2).mean()); y = np.tanh(y * 1.1) / 1.1
-    lines.append(dict(id=key, jp=text, ro=romaji, tr=indo, at=round(at, 3), len=round(len(y) / RATE, 3)))
+    lines.append(dict(id=key, jp=text, ro=romaji, tr=english, at=round(at, 3), len=round(len(y) / RATE, 3)))
     sprite += [y, np.zeros(int(GAP * RATE))]; at += (len(y) + int(GAP * RATE)) / RATE
 enc = lameenc.Encoder(); enc.set_bit_rate(48); enc.set_in_sample_rate(RATE); enc.set_channels(1); enc.set_quality(2)
 pcm = (np.concatenate(sprite).clip(-1, 1) * 32767).astype(np.int16)

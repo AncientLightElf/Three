@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { Character } from './character';
+import type { Character } from '../player/character';
+import type { Kit } from './kit';
 
-const N = 28, LIFE = 0.26, HEAD = 0.40, BUTT = -1.35;
+const N = 28, LIFE = 0.26;
 
-/** Two ribbons of pale qi drawn by the ends of the staff. */
+/** Two ribbons of light drawn by the weapon or hands of a hero. */
 export class Trail {
   private geo = new THREE.BufferGeometry();
   private pos = new Float32Array(N * 4 * 3);
@@ -12,8 +13,10 @@ export class Trail {
   private now = 0;
   /** newest first: time and the four ribbon edges */
   private past: { t: number; p: Float32Array }[] = [];
+  private edges: { bone: THREE.Object3D; at: THREE.Vector3 }[];
 
-  constructor(private c: Character, scene: THREE.Scene) {
+  constructor(c: Character, kit: Kit, scene: THREE.Scene) {
+    this.edges = kit.ribbons.flatMap(({ bone, from, to }) => { const b = c.root.getObjectByName(bone); if (!b) throw new Error(`${kit.id}: ${bone} missing`); return [from, to].map((v) => ({ bone: b, at: new THREE.Vector3(...v) })); });
     const age = new Float32Array(N * 4 * 2), idx: number[] = [];
     for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
       const v = (s * N + i) * 2; age.set([i / (N - 1), 0, i / (N - 1), 1], v * 2);
@@ -21,20 +24,20 @@ export class Trail {
     }
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aAge', new THREE.BufferAttribute(age, 2)); this.geo.setIndex(idx);
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-      uniforms: { uLevel: this.level }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uLevel: this.level, uColor: { value: new THREE.Vector3(...kit.color) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec2 aAge; varying vec2 vA; void main(){ vA = aAge; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 vA; uniform float uLevel; void main(){ float k = pow(1. - vA.x, 1.7) * pow(vA.y, 1.6) * uLevel; gl_FragColor = vec4(mix(vec3(.18, .75, .62), vec3(.95, 1., .86), vA.y * vA.y) * k * .85, k); }',
+      fragmentShader: 'varying vec2 vA; uniform float uLevel; uniform vec3 uColor; void main(){ float k = pow(1. - vA.x, 1.7) * pow(vA.y, 1.6) * uLevel; gl_FragColor = vec4(mix(uColor * .75, uColor * .3 + .7, vA.y * vA.y) * k * .95, k); }',
     }));
-    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
+    this.mesh.frustumCulled = false; // visible until the first update, so that the shader is compiled while loading
+    this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
 
   update(dt: number, on: boolean) {
     this.level.value += ((on ? 1 : 0) - this.level.value) * (1 - Math.exp(-dt * (on ? 12 : 7)));
-    const staff = this.c.staff;
-    if (!staff || this.level.value < 0.01) { this.mesh.visible = false; this.past.length = 0; return; }
-    this.now += dt; staff.updateWorldMatrix(true, false);
+    if (this.level.value < 0.01) { this.mesh.visible = false; this.past.length = 0; return; }
+    this.now += dt;
     const p = new Float32Array(12);
-    [HEAD - 0.34, HEAD, BUTT + 0.34, BUTT].forEach((y, i) => _v.set(0, y, 0).applyMatrix4(staff.matrixWorld).toArray(p, i * 3));
+    this.edges.forEach(({ bone, at }, i) => { if (i % 2 === 0) bone.updateWorldMatrix(true, false); _v.copy(at).applyMatrix4(bone.matrixWorld).toArray(p, i * 3); });
     this.past.unshift({ t: this.now, p });
     while (this.past.length > 2 && this.now - this.past[this.past.length - 2].t > LIFE) this.past.pop();
     const h = this.past, last = h.length - 1;

@@ -10,19 +10,27 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, html = ''
 const MAP = 1024;
 type Ctx = CanvasRenderingContext2D;
 
-/** Minimap, world map, clock, place names and the portal menu. */
+interface Goal { n: string; x: number; z: number }
+
+/** Minimap with compass, world map, waypoint, clock, place names, item timers and the portal menu. */
 export class Hud {
   private mini = el('canvas', 'minimap');
   private clock = el('button', 'clock', '<i></i><span></span>');
   private place = el('p', 'place');
-  private world = el('div', 'world', '<canvas></canvas>');
-  private menu = el('div', 'portal', '<h2>Portal</h2><ul></ul><button>Tetap di sini</button>');
+  private world = el('div', 'world', '<canvas></canvas><p>Tap the map to set a waypoint</p><button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
+  private menu = el('div', 'portal', '<h2>Portal</h2><ul></ul><button>Stay here</button>');
   private fade = el('div', 'fade');
+  private guide = el('button', 'guide', '<svg viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span></span><b></b>');
+  private timers = el('div', 'buffs');
+  private goal?: Goal;
+  /** small marks on the minimap: things to gather nearby */
+  dots: { p: { x: number; z: number }; back: number }[] = [];
   private map: HTMLCanvasElement;
   private zone = '';
   private zones: { n: string; x: number; z: number; r: number }[];
   onFast?: () => void;
   onZone?: (name: string) => void;
+  onMap?: (open: boolean) => void;
   mapOpen = false;
   menuOpen = false;
 
@@ -31,15 +39,21 @@ export class Hud {
     this.mini.width = this.mini.height = 176 * Math.min(2, devicePixelRatio);
     this.map = this.render();
     this.zones = [
-      z('Desa Giok', L.village[0], L.village[1], 60), z('Kota Aldermoor', L.medieval[0], L.medieval[1], 105), z('Pelabuhan Teluk Timur', L.town[0], L.town[1], 100),
-      z('Gunung Api', L.volcano[0], L.volcano[1], 150), z('Danau Langit', L.lakes[0][0], L.lakes[0][1], 190), z('Telaga Barat', L.lakes[1][0], L.lakes[1][1], 110),
-      z('Paviliun Tebing', L.pavilion[0], L.pavilion[2], 32), z('Gua Kristal', L.cave[0], L.cave[2], 26), z('Puncak Pegunungan', L.summit[0], L.summit[2], 45),
-      z(NAME, PEAK[0], PEAK[1], 48), ...L.fields.map((f) => z('Sawah Muara', f[0], f[1], 80)), z('Ladang Barat', L.farms[0][0], L.farms[0][1], 70), z('Ladang Timur', L.farms[1][0], L.farms[1][1], 65),
+      z('Jade Village', L.village[0], L.village[1], 60), z('Aldermoor', L.medieval[0], L.medieval[1], 105), z('East Bay Harbor', L.town[0], L.town[1], 100),
+      z('Fire Mountain', L.volcano[0], L.volcano[1], 150), z('Sky Lake', L.lakes[0][0], L.lakes[0][1], 190), z('West Lake', L.lakes[1][0], L.lakes[1][1], 110),
+      z('Cliff Pavilion', L.pavilion[0], L.pavilion[2], 32), z('Crystal Cave', L.cave[0], L.cave[2], 26), z('Mountain Summit', L.summit[0], L.summit[2], 45),
+      z(NAME, PEAK[0], PEAK[1], 48), ...L.fields.map((f) => z('Delta Paddies', f[0], f[1], 80)), z('West Farmland', L.farms[0][0], L.farms[0][1], 70), z('East Farmland', L.farms[1][0], L.farms[1][1], 65),
     ];
-    this.clock.title = 'Percepat waktu (T)';
-    this.clock.setAttribute('aria-label', 'Percepat waktu');
+    this.clock.title = 'Speed up time (T)';
+    this.clock.setAttribute('aria-label', 'Speed up time');
     this.clock.onclick = () => this.onFast?.();
-    this.mini.onclick = this.world.onclick = () => this.toggleMap();
+    // the game's own keys are off while the map is open
+    addEventListener('keydown', (e) => { if (this.mapOpen && (e.code === 'KeyM' || e.code === 'Escape')) { e.stopImmediatePropagation(); this.toggleMap(false); } }, true);
+    this.mini.onclick = this.guide.onclick = () => this.toggleMap(true);
+    this.world.onclick = (e) => { if (e.target === this.world || (e.target as Element).closest('.close')) this.toggleMap(false); };
+    this.world.querySelector('canvas')!.onclick = (e) => this.aim(e.offsetX, e.offsetY, (e.target as HTMLElement).clientWidth);
+    const [x, zz] = L.spawn, near = [...L.portals].sort((a, b) => Math.hypot(a[1] - x, a[3] - zz) - Math.hypot(b[1] - x, b[3] - zz))[0];
+    if (near) this.goal = { n: near[0], x: near[1], z: near[3] };
   }
 
   /** shaded relief drawn from the same data the terrain uses */
@@ -75,7 +89,21 @@ export class Hud {
 
   private at = (v: number, n: number) => ((v + this.hf.half) / this.hf.layout.size) * n;
 
-  toggleMap(open = !this.mapOpen) { this.mapOpen = open; this.world.classList.toggle('open', open); }
+  toggleMap(open = !this.mapOpen) { if (open === this.mapOpen) return; this.mapOpen = open; this.world.classList.toggle('open', open); this.onMap?.(open); }
+
+  /** a tap on the world map: snap to a named place close by, clear the waypoint when it is tapped again */
+  private aim(px: number, py: number, size: number) {
+    const L = this.hf.layout, x = (px / size) * L.size - this.hf.half, z = (py / size) * L.size - this.hf.half, reach = (30 / size) * L.size;
+    const near = (g: Goal) => Math.hypot(g.x - x, g.z - z), hit = [...this.zones, ...L.portals.map(([n, a, , b]) => ({ n, x: a, z: b }))].sort((a, b) => near(a) - near(b))[0];
+    if (this.goal && near(this.goal) < reach) this.goal = undefined;
+    else this.goal = hit && near(hit) < reach ? { n: hit.n, x: hit.x, z: hit.z } : { n: 'Waypoint', x, z };
+  }
+
+  /** remaining seconds of each active item */
+  buffs(list: { name: string; left: number }[]) {
+    const text = list.map((b) => `${b.name} ${Math.ceil(b.left)}s`).join('\n');
+    if (this.timers.textContent !== text) this.timers.textContent = text;
+  }
 
   update(x: number, z: number, heading: number, camYaw: number, time: string, hours: number, fast: boolean) {
     const g = this.mini.getContext('2d')!, w = this.mini.width, scale = (w / 420) * (this.hf.layout.size / MAP);
@@ -85,7 +113,11 @@ export class Hud {
     g.drawImage(this.map, 0, 0);
     g.fillStyle = '#66e6ff';
     for (const p of this.hf.layout.portals) { g.beginPath(); g.arc(this.at(p[1], MAP), this.at(p[3], MAP), (w * 0.02) / scale, 0, 7); g.fill(); }
+    g.fillStyle = '#ff8fbd';
+    for (const d of this.dots) if (!d.back && Math.abs(d.p.x - x) < 120 && Math.abs(d.p.z - z) < 120) { g.beginPath(); g.arc(this.at(d.p.x, MAP), this.at(d.p.z, MAP), (w * 0.013) / scale, 0, 7); g.fill(); }
     this.arrow(g, w / 2, w / 2, camYaw - heading, w / 176);
+    this.compass(g, w, camYaw);
+    this.lead(g, w, x, z, camYaw, scale);
     this.clock.lastElementChild!.textContent = time;
     this.clock.classList.toggle('night', hours < 6 || hours > 18);
     this.clock.classList.toggle('fast', fast);
@@ -107,18 +139,52 @@ export class Hud {
     g.fillStyle = '#fff4d8'; g.strokeStyle = '#14201a'; g.lineWidth = 1.6; g.fill(); g.stroke();
   }
 
+  /** N E S W around the rim; north is up on the world map */
+  private compass(g: Ctx, w: number, yaw: number) {
+    const r = w * 0.43, s = w / 176;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * s; g.strokeStyle = 'rgb(12 20 16 / .85)';
+    'NESW'.split('').forEach((c, i) => {
+      const a = yaw + (i * Math.PI) / 2, x = w / 2 + Math.sin(a) * r, y = w / 2 - Math.cos(a) * r;
+      g.font = `${i ? 600 : 700} ${(i ? 15 : 20) * s}px Georgia, serif`; g.fillStyle = i ? '#fff4d8' : '#ff7a5c'; g.strokeText(c, x, y); g.fillText(c, x, y);
+    });
+  }
+
+  /** the waypoint: a marker on the minimap, or a pointer at its rim, and the arrow with the distance */
+  private lead(g: Ctx, w: number, x: number, z: number, yaw: number, scale: number) {
+    this.guide.classList.toggle('on', !!this.goal);
+    if (!this.goal) return;
+    const dx = this.goal.x - x, dz = this.goal.z - z, far = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) + yaw, r = Math.min((far / this.hf.layout.size) * MAP * scale, w * 0.35), s = w / 176;
+    if (far < 14) { this.say(`Arrived: ${this.goal.n}`); this.goal = undefined; return; }
+    g.setTransform(1, 0, 0, 1, w / 2 + Math.sin(a) * r, w / 2 - Math.cos(a) * r); g.rotate(a); g.scale(s, s);
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 5); g.lineTo(-7, 5); g.closePath(); g.fillStyle = '#ffd257'; g.strokeStyle = '#14201a'; g.lineWidth = 2; g.fill(); g.stroke();
+    const [icon, name, away] = this.guide.children as unknown as [SVGElement, HTMLElement, HTMLElement], text = far < 1000 ? `${Math.round(far / 5) * 5} m` : `${(far / 1000).toFixed(1)} km`;
+    icon.style.rotate = `${a}rad`;
+    if (name.textContent !== this.goal.n) name.textContent = this.goal.n;
+    if (away.textContent !== text) away.textContent = text;
+  }
+
   private drawWorld(x: number, z: number, heading: number) {
-    const c = this.world.querySelector('canvas')!, n = Math.round(c.clientWidth * Math.min(2, devicePixelRatio)) || 800, k = n / 900;
+    const c = this.world.querySelector('canvas')!, n = Math.round(c.clientWidth * Math.min(2, devicePixelRatio)) || 800, k = (n / 900) * Math.max(1, Math.min(1.7, 560 / (c.clientWidth || 560))); // labels stay readable on phones
     if (c.width !== n) c.width = c.height = n;
     const g = c.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.map, 0, 0, n, n);
     g.strokeStyle = 'rgb(12 20 16 / .8)'; g.lineJoin = 'round'; g.lineWidth = 1.5 * k; g.fillStyle = '#66e6ff';
     for (const p of this.hf.layout.portals) { g.beginPath(); g.arc(this.at(p[1], n), this.at(p[3], n), 5 * k, 0, 7); g.fill(); g.stroke(); }
-    g.font = `${17 * k}px Georgia, serif`; g.textAlign = 'center'; g.lineWidth = 4 * k; g.fillStyle = '#fff4d8';
+    g.font = `${17 * k}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 4 * k; g.fillStyle = '#fff4d8';
+    const taken: number[][] = [];
     for (const o of new Map(this.zones.map((v) => [v.n, v])).values()) {
-      const px = Math.min(n - 90 * k, Math.max(90 * k, this.at(o.x, n))), py = this.at(o.z, n) - 14 * k;
-      g.strokeText(o.n, px, py); g.fillText(o.n, px, py);
+      const px = Math.min(n - 90 * k, Math.max(90 * k, this.at(o.x, n))), here = this.goal && Math.hypot(o.x - this.goal.x, o.z - this.goal.z) < 90, py = this.at(o.z, n) + (here ? 22 : -14) * k;
+      const w = g.measureText(o.n).width / 2, box = [px - w, px + w, py - 15 * k, py + 4 * k];
+      if (taken.some(([a, b, c, d]) => box[0] < b && box[1] > a && box[2] < d && box[3] > c)) continue;
+      taken.push(box); g.strokeText(o.n, px, py); g.fillText(o.n, px, py);
     }
+    if (this.goal) {
+      const gx = this.at(this.goal.x, n), gz = this.at(this.goal.z, n);
+      g.setLineDash([7 * k, 7 * k]); g.strokeStyle = '#ffd257'; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(this.at(x, n), this.at(z, n)); g.lineTo(gx, gz); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#ffd257'; g.strokeStyle = '#14201a'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(gx, gz); g.arc(gx, gz - 17 * k, 9 * k, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke();
+    }
+    g.font = `700 ${24 * k}px Georgia, serif`; g.lineWidth = 5 * k; g.strokeStyle = 'rgb(12 20 16 / .85)'; g.textBaseline = 'middle';
+    ([['N', n / 2, 20 * k], ['S', n / 2, n - 20 * k], ['W', 20 * k, n / 2], ['E', n - 20 * k, n / 2]] as const).forEach(([c, px, py], i) => { g.fillStyle = i ? '#fff4d8' : '#ff7a5c'; g.strokeText(c, px, py); g.fillText(c, px, py); });
     this.arrow(g, this.at(x, n), this.at(z, n), -heading, 1.5 * k);
   }
 

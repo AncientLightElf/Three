@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { elf } from '../src/heroes/elf.ts';
+import { inosuke } from '../src/heroes/inosuke.ts';
 
 const root = new URL('../public/assets/', import.meta.url), files = readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')), docs = readFileSync(new URL('../docs/ASSETS.md', import.meta.url), 'utf8');
 const glb = (f) => {
@@ -31,17 +33,22 @@ test('every asset is listed in docs/ASSETS.md', () => {
 });
 
 test('every spoken line is complete, inside the recording, and every line the game asks for exists', () => {
-  const lines = JSON.parse(readFileSync(new URL('../public/assets/voice/elf_lines.json', import.meta.url))), ids = new Set(lines.map((l) => l.id));
+  const lines = JSON.parse(readFileSync(new URL('../public/assets/heroes/elf/elf_lines.json', import.meta.url))), ids = new Set(lines.map((l) => l.id));
   assert.equal(ids.size, lines.length);
   lines.forEach((l, i) => { assert.ok(l.jp && l.ro && l.tr && l.len > 0.2, l.id); if (i) assert.ok(l.at >= lines[i - 1].at + lines[i - 1].len, `${l.id} overlaps`); });
-  const src = readFileSync(new URL('../src/player/persona.ts', import.meta.url), 'utf8');
-  for (const [, id] of src.matchAll(/'((?:dance|hair|angry|shy|tease|yan|win|idle)\d|border|portal|land|swim|sea|volcano|village|peak|emperor|night|morning|day|evening)'/g)) assert.ok(ids.has(id), id);
-  for (let i = 1; i < 5; i++) assert.ok(ids.has(`hit${i}`));
+  const { talk, emotes } = elf, src = readFileSync(new URL('../src/heroes/actor.ts', import.meta.url), 'utf8');
+  const asked = [...talk.strike, ...talk.win, ...talk.idle, ...talk.chat.flat(), ...Object.values(talk.places), talk.sage, ...emotes.flatMap((e) => e.lines ?? []), ...src.matchAll(/'(border|portal|land|swim|night|morning|day|evening)'/g).map((m) => m[1])];
+  for (const id of asked) assert.ok(ids.has(id), id);
 });
 
-test('the elf has her moves, a face for expressions and a staff of her own', () => {
-  const b = readFileSync(new URL('../public/assets/characters/elf.glb', import.meta.url)), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
-  const names = g.animations.map((a) => a.name), nodes = g.nodes.map((n) => n.name);
-  for (const n of ['idle', 'walk', 'run', 'jump', 'fall', 'land', 'hit1', 'hit2', 'hit3', 'hit4', 'form', 'dance', 'hair', 'angry', 'shy', 'tease', 'yandere']) assert.ok(names.includes(n), n);
-  for (const n of ['Face', 'bone_Staff', 'bone_LeftFingers']) assert.ok(nodes.includes(n), n);
+test('every hero has the clips, the bones and the timing its kit asks for', () => {
+  for (const kit of [elf, inosuke]) {
+    const g = glb(`heroes/${kit.id}/${kit.id}.glb`), nodes = g.nodes.map((n) => n.name), long = new Map(g.animations.map((a) => [a.name, Math.max(...a.samplers.map((s) => g.accessors[s.input].max[0]))]));
+    for (const n of ['idle', 'walk', 'run', 'jump', 'fall', 'land']) assert.ok(long.has(n), `${kit.id}: ${n}`);
+    for (const { bone } of kit.ribbons) assert.ok(nodes.includes(bone), `${kit.id}: ${bone}`);
+    for (const m of [...kit.combo, kit.art, ...kit.emotes]) { assert.ok(long.has(m.clip), `${kit.id}: ${m.clip}`); assert.ok(m.cues.length, `${kit.id}: ${m.clip} has no effect`); for (const [at] of m.cues) assert.ok(at > 0 && at < long.get(m.clip), `${kit.id}: ${m.clip} cue at ${at}`); }
+    for (const s of kit.combo) assert.ok(s.next < long.get(s.clip) && s.push[1] < long.get(s.clip), `${kit.id}: ${s.clip}`);
+  }
+  const nodes = glb('heroes/elf/elf.glb').nodes.map((n) => n.name);
+  for (const n of ['Face', 'bone_LeftFingers']) assert.ok(nodes.includes(n), n);
 });

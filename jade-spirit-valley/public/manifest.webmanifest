@@ -1,7 +1,7 @@
 {
-  "name": "Immortal Cultivations Realm",
-  "short_name": "Immortal Realm",
-  "lang": "id",
+  "name": "Xian Xia",
+  "short_name": "Xian Xia",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

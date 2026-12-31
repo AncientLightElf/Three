@@ -22,10 +22,9 @@ export class Character {
   private old: { a: THREE.AnimationAction; w: number }[] = [];
   private blend = 0;
   face?: Face;
-  staff?: THREE.Object3D;
 
   static async load(assets: Assets, name: string) {
-    const c = new Character(), g = await assets.model(`characters/${name}`);
+    const c = new Character(), g = await assets.model(`heroes/${name}/${name}`);
     g.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
@@ -34,7 +33,6 @@ export class Character {
     });
     const face = g.scene.getObjectByName('Face');
     if (face instanceof THREE.Mesh) c.face = new Face(face);
-    c.staff = g.scene.getObjectByName('bone_Staff');
     c.root.add(g.scene);
     c.mixer = new THREE.AnimationMixer(g.scene);
     for (const n of NAMES) {

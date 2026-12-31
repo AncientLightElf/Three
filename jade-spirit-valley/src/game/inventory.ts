@@ -1,0 +1,38 @@
+export const ITEMS = {
+  blossom: { name: 'Spirit Blossom', about: 'Grows where qi gathers. Run 30% faster for 20 seconds.', color: '#ff9fc6', icon: 'M12 13c-3-1-4-5 0-9 4 4 3 8 0 9zM12 13c-4 1-7-1-8-5 4-1 7 1 8 5zM12 13c4 1 7-1 8-5-4-1-7 1-8 5zM12 13v7M12 20c-2 0-4-1-5-3' },
+  pill: { name: 'Swift Pill', about: 'Refined by the elders of Qingyun. Run 60% faster for 45 seconds.', color: '#7ff0c0', icon: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8.5 10a4 4 0 0 1 3-2.6' },
+  feather: { name: 'Crane Feather', about: 'Light as a crane. Jump twice as high for 60 seconds.', color: '#cfe6ff', icon: 'M5 20L16 9M19 4c-7 0-12 4-12 12 7 1 12-4 12-12zM9 13h5M11 10h5' },
+  firework: { name: 'Phoenix Firework', about: 'Lights up the sky above you. Best after sunset.', color: '#ffb05c', icon: 'M12 21v-8M12 9V3M12 9l5-4M12 9L7 5M12 9l6 2M12 9l-6 2' },
+  scroll: { name: 'Return Scroll', about: 'Takes you back to Sky Lake.', color: '#f2d48c', icon: 'M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h8v1a2 2 0 0 0 3 2M7 4a2 2 0 0 0-2 2v11M10 8h5M10 12h5' },
+} as const;
+export type Item = keyof typeof ITEMS;
+export const SLOTS = Object.keys(ITEMS) as Item[];
+
+const KEY = 'bag', START: Record<Item, number> = { blossom: 3, pill: 2, feather: 2, firework: 3, scroll: 1 }, MAX = 99;
+
+/** What the heroes carry. Shared by both and kept between visits. */
+export class Inventory {
+  private count = { ...START };
+  onChange?: () => void;
+
+  constructor() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Record<Item, unknown>> | null;
+      if (saved) for (const i of SLOTS) { const n = Number(saved[i]); this.count[i] = Number.isFinite(n) ? Math.min(MAX, Math.max(0, Math.floor(n))) : 0; }
+    } catch { /* no storage or a damaged entry: start with the first bag */ }
+  }
+
+  of(i: Item) { return this.count[i]; }
+  add(i: Item, n = 1) { this.set(i, this.count[i] + n); }
+  /** false when there is none left */
+  take(i: Item) { if (this.count[i] < 1) return false; this.set(i, this.count[i] - 1); return true; }
+
+  private set(i: Item, n: number) {
+    this.count[i] = Math.min(MAX, n);
+    try { localStorage.setItem(KEY, JSON.stringify(this.count)); } catch { /* lasts until the page closes */ }
+    this.onChange?.();
+  }
+}
+
+/** what a spirit blossom hides, for a random number in 0..1 */
+export function loot(r: number): Item { return r < 0.7 ? 'blossom' : r < 0.8 ? 'pill' : r < 0.9 ? 'feather' : r < 0.98 ? 'firework' : 'scroll'; }

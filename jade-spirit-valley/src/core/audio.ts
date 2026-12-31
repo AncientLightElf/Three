@@ -97,6 +97,9 @@ export class Soundscape {
     o.connect(g).connect(new StereoPannerNode(c, { pan })).connect(this.master); o.start(t); o.stop(t + len + 0.02);
   }
 
+  /** something found or used */
+  chime(up = true) { if (this.ctx) (up ? [659, 880, 1319] : [880, 659]).forEach((f, i) => this.tone(f, f, 0.32, 0.12, 0, i * 0.07)); }
+
   private chirp(vol: number) {
     const pan = Math.random() * 1.6 - 0.8, base = 2200 + Math.random() * 1900, n = 2 + Math.floor(Math.random() * 5), up = Math.random() > 0.5 ? 1.28 : 0.78;
     for (let i = 0; i < n; i++) this.tone(base * (1 + 0.06 * Math.random()), base * up, 0.07 + Math.random() * 0.06, vol * (0.6 + 0.4 * Math.random()), pan, i * (0.11 + Math.random() * 0.04));

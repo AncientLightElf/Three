@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import type { Soundscape } from '../core/audio';
+import type { Mark, MarkOptions, Mote, MoteOptions, RGB, Spells } from '../fx/spells';
+import type { Eyes, Mouth } from '../player/face';
+
+type Vec = readonly [number, number, number];
+
+/** What a hero can do to the world around it. Positions are relative: metres to its left, up and forward. */
+export class Stage {
+  yaw = 0;
+  readonly feet = new THREE.Vector3();
+  constructor(readonly fx: Spells, readonly sound: Soundscape, private kick: (power: number) => void) {}
+
+  at([left, up, ahead]: Vec, out = new THREE.Vector3()) {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    return out.set(this.feet.x + c * left + s * ahead, this.feet.y + up, this.feet.z - s * left + c * ahead);
+  }
+
+  /** `tilt`: pitch and roll in degrees of a slash that otherwise sweeps level around the hero */
+  mark(kind: Mark, at: Vec, o: Omit<MarkOptions, 'turn'> & { tilt?: readonly [number, number] }) {
+    const [pitch, roll] = o.tilt ?? [0, 0], d = Math.PI / 180;
+    this.fx.mark(kind, this.at(at, _p), { ...o, turn: _q.setFromEuler(_e.set(pitch * d, this.yaw, roll * d, 'YXZ')) });
+  }
+
+  burst(kind: Mote, at: Vec, o: Omit<MoteOptions, 'push'> & { push?: Vec }) {
+    const p = this.at(at, new THREE.Vector3());
+    this.fx.burst(kind, p, { ...o, push: o.push && this.at(o.push, _p).sub(this.feet) });
+  }
+
+  shake(power: number) { this.kick(power); }
+}
+
+/** an effect at a moment of a clip, in seconds */
+export type Cue = readonly [at: number, run: (s: Stage) => void];
+export interface Strike { clip: string; next: number; swing: number[]; knock: number[]; push: readonly [from: number, to: number, speed: number]; cues: Cue[] }
+export interface Emote { label: string; clip: string; loop?: boolean; cues: Cue[]; eyes?: Eyes; mouth?: Mouth; lines?: string[]; /** when the line is spoken */ at?: number }
+
+/** Line ids for the moments a hero comments on. */
+export interface Talk {
+  strike: string[];
+  win: string[];
+  idle: string[];
+  chat: string[][];
+  places: Record<string, string>;
+  /** next to the resident of Qingyun Peak */
+  sage: string;
+}
+
+/** Everything that makes a hero different. One file per hero, see elf.ts and inosuke.ts. */
+export interface Kit {
+  id: string;
+  color: RGB;
+  /** light ribbons drawn while striking: a bone and the inner and outer edge of the ribbon in its space */
+  ribbons: { bone: string; from: Vec; to: Vec }[];
+  combo: Strike[];
+  art: { label: string; clip: string; swing: number[]; cues: Cue[] };
+  emotes: Emote[];
+  step(s: Stage, foot: number, running: boolean): void;
+  leap(s: Stage): void;
+  land(s: Stage, force: number): void;
+  talk?: Talk;
+}
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();

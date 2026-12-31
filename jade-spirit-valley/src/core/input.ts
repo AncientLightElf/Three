@@ -1,7 +1,8 @@
 import { isTouch } from './quality';
 
-const ACTS: Record<string, string> = { KeyJ: 'hit', KeyF: 'form', KeyE: 'chat', Digit1: 'dance', Digit2: 'hair', Digit3: 'angry', Digit4: 'shy', Digit5: 'tease', Digit6: 'yandere' };
-const MENU = [['form', 'Jurus panjang'], ['dance', 'Menari'], ['hair', 'Kibas rambut'], ['angry', 'Marah'], ['shy', 'Malu'], ['tease', 'Menggoda'], ['yandere', 'Yandere'], ['chat', 'Ngobrol']];
+/** what a hero can be asked to do; a number is an entry of its emote menu */
+export type Act = 'hit' | 'art' | 'chat' | number;
+const ACTS: Record<string, Act> = { KeyJ: 'hit', KeyF: 'art', KeyE: 'chat', Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
 
 /** Device-agnostic input state. Desktop and touch write into the same fields. */
 export class Input {
@@ -14,7 +15,8 @@ export class Input {
   onMap?: () => void;
   onFast?: () => void;
   onMute?: () => void;
-  onAct?: (what: string) => void;
+  onBag?: () => void;
+  onAct?: (what: Act) => void;
   private look = { x: 0, y: 0 };
   private jump = false;
   private keys = new Set<string>();
@@ -30,7 +32,8 @@ export class Input {
         if (e.code === 'KeyM') this.onMap?.();
         if (e.code === 'KeyN') this.onMute?.();
         if (e.code === 'KeyT') this.onFast?.();
-        if (ACTS[e.code]) this.onAct?.(ACTS[e.code]);
+        if (e.code === 'KeyB' || e.code === 'KeyI') this.onBag?.();
+        if (e.code in ACTS) this.onAct?.(ACTS[e.code]);
       }
       this.keys.add(e.code);
     });
@@ -41,6 +44,13 @@ export class Input {
     if (isTouch) this.bindTouch();
     else this.bindMouse();
   }
+
+  /** entries of the emote menu for the current hero */
+  menu(list: [label: string, act: Act][]) {
+    const box = document.querySelector<HTMLElement>('#moods');
+    box?.replaceChildren(...list.map(([label, act]) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => { this.closeMenu?.(); if (this.enabled) this.onAct?.(act); }); return b; }));
+  }
+  private closeMenu?: () => void;
 
   lock() {
     if (!isTouch) void Promise.resolve(this.canvas.requestPointerLock()).catch(() => undefined);
@@ -71,7 +81,7 @@ export class Input {
   private bindMouse() {
     const c = this.canvas;
     let drag = false;
-    c.addEventListener('mousedown', (e) => { drag = true; if (!this.enabled) return; if (document.pointerLockElement !== c) this.lock(); else if (e.button < 3) this.onAct?.(e.button === 2 ? 'form' : 'hit'); });
+    c.addEventListener('mousedown', (e) => { drag = true; if (!this.enabled) return; if (document.pointerLockElement !== c) this.lock(); else if (e.button < 3) this.onAct?.(e.button === 2 ? 'art' : 'hit'); });
     addEventListener('mouseup', () => (drag = false));
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === c || drag) this.addLook(e.movementX, e.movementY, 0.0022);
@@ -84,10 +94,11 @@ export class Input {
     const ui = document.createElement('div');
     ui.id = 'touch';
     ui.innerHTML = `<div id="stick" hidden><i></i></div>
-      <button id="t-swap" aria-label="Ganti karakter"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-      <button id="t-jump" aria-label="Lompat"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
-      <button id="t-hit" aria-label="Pukul dengan tongkat"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M4 11a9 9 0 0 1 7-7M20 13a9 9 0 0 1-7 7"/></svg></button>
-      <button id="t-mood" aria-label="Ekspresi dan jurus" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9 9 9 0 0 1-9 9zM8 14c1 2 2.4 3 4 3s3-1 4-3M8.5 9.5v.5M15.5 9.5v.5"/></svg></button>
+      <button id="t-hit" aria-label="Attack"><svg viewBox="0 0 24 24"><path d="M20 4l-1 5-9 9-3-3 9-9zM5 13l6 6M7.5 16.5L4 20"/></svg></button>
+      <button id="t-jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M6 12l6-6 6 6M6 18l6-6 6 6"/></svg></button>
+      <button id="t-art" aria-label="Spirit art"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 0 0 9M12 7.4v.2M12 16.4v.2"/></svg></button>
+      <button id="t-mood" aria-label="Emotes" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9 9 9 0 0 1-9 9zM8 14c1 2 2.4 3 4 3s3-1 4-3M8.5 9.5v.5M15.5 9.5v.5"/></svg></button>
+      <button id="t-swap" aria-label="Switch hero"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
       <div id="moods" hidden></div>`;
     document.body.append(ui);
     const stick = ui.querySelector<HTMLElement>('#stick')!;
@@ -96,11 +107,10 @@ export class Input {
       ui.querySelector(id)!.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.enabled) f(); });
     press('#t-jump', () => (this.jump = true));
     press('#t-swap', () => (this.swapRequested = true));
-
     press('#t-hit', () => this.onAct?.('hit'));
+    press('#t-art', () => this.onAct?.('art'));
     const moods = ui.querySelector<HTMLElement>('#moods')!, toggle = ui.querySelector('#t-mood')!, open = (v: boolean) => { moods.hidden = !v; toggle.setAttribute('aria-expanded', String(v)); };
-    press('#t-mood', () => open(!!moods.hidden));
-    for (const [act, label] of MENU) { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => { open(false); if (this.enabled) this.onAct?.(act); }); moods.append(b); }
+    press('#t-mood', () => open(!!moods.hidden)); this.closeMenu = () => open(false);
 
     const R = 56;
     let stickId = -1;
