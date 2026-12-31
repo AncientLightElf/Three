@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { appsScript, idToken } from '../tools/check/apps-script.mjs';
+import { appsScript } from '../tools/check/apps-script.mjs';
 
-const SUB = '108234567890123456789', VERIFIER = 'v'.repeat(43), challenge = createHash('sha256').update(VERIFIER).digest('base64url');
+const key = 'k'.repeat(43);
 const state = { x: 12.345, y: 3, z: -40, yaw: 1, hero: 'inosuke', items: { pill: 4, blossom: 1 }, maps: { 'Sky Lake': true, Aldermoor: false } };
-const signIn = (s, claims = {}) => { const { code } = s.post({ do: 'login', credential: idToken({ sub: SUB, email: 'a@example.com', name: 'Lin', nonce: challenge, ...claims }), challenge }); return s.post({ do: 'token', code, verifier: VERIFIER }); };
+const signIn = (s, more = {}) => s.post({ do: 'register', uname: 'Lin', key, email: 'a@example.com', birthday: '2001-02-03', ...more });
 const col = (s, name) => s.rows[1][s.rows[0].indexOf(name)] ?? '';
 
-test('a first login creates a row, saving fills it, and the next visit gets it back', () => {
+test('registering creates a row, saving fills it, and the next visit gets it back', () => {
   const s = appsScript(), a = signIn(s);
-  assert.equal(a.player.at, null); assert.equal(a.player.items, null); assert.equal(col(s, 'UID'), SUB);
+  assert.equal(a.player.at, null); assert.equal(a.player.items, null); assert.ok(col(s, 'UID')); assert.equal(col(s, 'Uname'), 'Lin'); assert.equal(col(s, 'Email'), 'a@example.com'); assert.equal(col(s, 'birthday'), '2001-02-03');
   assert.deepEqual(s.post({ do: 'save', token: a.token, state }), { ok: true });
   const { player } = s.post({ do: 'load', token: a.token });
   assert.deepEqual(player.at, { x: 12.35, y: 3, z: -40, yaw: 1 }); assert.deepEqual(player.items, state.items); assert.equal(player.hero, 'inosuke'); assert.deepEqual(player.unlocked, ['Sky Lake']);
-  assert.equal(col(s, 'LockMap'), 'Aldermoor'); assert.ok(Date.now() - new Date(col(s, 'LastLogin')) < 5000); assert.equal(col(s, 'Upassword'), '');
-  signIn(s); assert.equal(s.rows.length, 2, 'one row per account');
+  assert.equal(col(s, 'LockMap'), 'Aldermoor'); assert.ok(Date.now() - new Date(col(s, 'LastLogin')) < 5000);
+  assert.equal(signIn(s, { uname: 'lIN' }).error, 'taken'); assert.equal(s.rows.length, 2, 'one row per account');
+  assert.equal(s.post({ do: 'login', uname: 'LIN', key }).player.at.x, 12.35);
 });
 
 test('unlocked places stay unlocked and offline progress is stored on load', () => {
@@ -34,18 +34,24 @@ test('bought equipment can only be granted in the sheet', () => {
   assert.deepEqual(s.post({ do: 'load', token }).player.equip, ['Jade Sword', 'Moon Robe']);
 });
 
-test('forged, foreign, expired and replayed logins are refused', () => {
-  const s = appsScript(), login = (claims, cut = '') => s.post({ do: 'login', credential: idToken({ sub: SUB, nonce: challenge, ...claims }) + cut, challenge }).error;
-  assert.equal(login({}, 'x'), 'signed_out'); assert.equal(login({ aud: 'other' }), 'signed_out'); assert.equal(login({ iss: 'https://evil.example' }), 'signed_out'); assert.equal(login({ exp: 1 }), 'signed_out'); assert.equal(login({ nonce: 'other' }), 'signed_out');
-  const { code } = s.post({ do: 'login', credential: idToken({ sub: SUB, nonce: challenge }), challenge });
-  assert.equal(s.post({ do: 'token', code, verifier: 'stolen' }).error, 'signed_out'); assert.equal(s.post({ do: 'token', code, verifier: VERIFIER }).error, 'signed_out', 'a code works once');
-  const { token } = signIn(s), [, exp, sig] = token.split('.');
-  for (const t of [`1${token}`, `${SUB}.${+exp + 1}.${sig}`, `${SUB}.${exp}`, '', null]) assert.equal(s.post({ do: 'load', token: t }).error, 'signed_out');
+test('only the right password opens an account, and guessing is stopped', () => {
+  const s = appsScript(), login = (k, uname = 'Lin') => s.post({ do: 'login', uname, key: k }); signIn(s);
+  assert.ok(col(s, 'Upassword').startsWith('v1.') && !col(s, 'Upassword').includes(key), 'the sheet holds a hash only');
+  signIn(s, { uname: 'Mei' }); assert.notEqual(s.rows[1][2], s.rows[2][2], 'same password, other hash');
+  assert.equal(login('x'.repeat(43)).error, 'wrong'); assert.equal(login(key, 'Nobody').error, 'wrong'); assert.ok(login(key).token);
+  s.rows[2][2] = ''; assert.equal(login(key, 'Mei').error, 'wrong', 'an emptied password opens nothing');
+  for (let i = 0; i < 10; i++) login('x'.repeat(43)); assert.equal(login(key).error, 'wait');
+});
+
+test('forged and expired sessions are refused', () => {
+  const s = appsScript(), { token } = signIn(s), [id, exp, sig] = token.split('.');
+  for (const t of [`1${token}`, `${id}.${+exp + 1}.${sig}`, `${id}.1.${sig}`, `${id}.${exp}`, '', null]) assert.equal(s.post({ do: 'load', token: t }).error, 'signed_out');
 });
 
 test('bad input never reaches the sheet', () => {
-  const s = appsScript(), { token } = signIn(s, { name: '=IMPORTXML("https://evil.example")', email: '+1@example.com' });
-  assert.ok(!/^[=+\-@]/.test(col(s, 'Uname')) && !/^[=+\-@]/.test(col(s, 'Email')));
+  const s = appsScript(), { token } = signIn(s);
+  for (const bad of [{ uname: '=1+1' }, { uname: 'ab' }, { uname: 'a b c' }, { uname: 5 }, { uname: 'New', key: 'short' }, { uname: 'New', email: 'nope' }, { uname: 'New', birthday: '=NOW()' }]) assert.ok(signIn(s, bad).error, JSON.stringify(bad));
+  assert.equal(s.rows.length, 2); signIn(s, { uname: 'New', email: '=x@example.com' }); assert.equal(s.rows[2][s.rows[0].indexOf('Email')], 'x@example.com');
   for (const bad of [{ x: 'NaN' }, { x: 1e9 }, { hero: '=1' }, { hero: 7 }]) assert.equal(s.post({ do: 'save', token, state: { ...state, ...bad } }).error, 'bad_request');
   for (const q of ['{', 'null', '{"do":"setup"}', '{"do":"constructor"}', JSON.stringify({ do: 'save', token, state: 5 }), 'x'.repeat(13000)]) assert.ok(s.post(q).error, q.slice(0, 40));
   assert.deepEqual(s.post({ do: 'save', token, state: { ...state, items: { pill: 1e9, '=x': 3, blossom: -2 }, maps: { '=1+1': true, 'Sky Lake': true } } }), { ok: true });

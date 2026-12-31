@@ -55,9 +55,9 @@ body:not(.playing) :is(#minimap, #clock, #place, #touch, #bag-open, #guide, #buf
 @media (max-height: 480px) { .touch #caption { top: calc(max(12px, env(safe-area-inset-top)) + 46px); max-width: 52vw; } #moods { right: calc(var(--r) + 208px); bottom: var(--b); } }
 @media (prefers-reduced-motion: reduce) { #caption { transition: none; } }
 @media (max-height: 480px) { #intro { gap: 12px; padding-block: 20px; } h1 { max-width: none; font-size: clamp(2rem, 5.6vw, 3.4rem); } #intro details { margin-top: 0; } }
-#ios-help { margin: auto; width: min(460px, 90vw); max-height: 88vh; overflow: auto; padding: 22px 26px; color: #f3ecd8; background: #101a16; border: 1px solid rgb(217 180 106 / .6); }
-#ios-help::backdrop { background: rgb(9 16 13 / .7); } #ios-help h2 { font-weight: 400; font-size: 1.5rem; } #ios-help ol { display: grid; gap: 10px; margin: 16px 0 20px; padding-left: 1.3em; } #ios-help b { color: #d9b46a; font-weight: 600; }
-#ios-help button { font: inherit; padding: 10px 22px; color: #14201a; background: #d9b46a; border: 0; cursor: pointer; }
+:is(#ios-help, #account-form) { margin: auto; width: min(460px, 90vw); max-height: 88vh; overflow: auto; padding: 22px 26px; color: #f3ecd8; background: #101a16; border: 1px solid rgb(217 180 106 / .6); }
+:is(#ios-help, #account-form)::backdrop { background: rgb(9 16 13 / .7); } :is(#ios-help, #account-form) h2 { font-weight: 400; font-size: 1.5rem; } #ios-help ol { display: grid; gap: 10px; margin: 16px 0 20px; padding-left: 1.3em; } #ios-help b { color: #d9b46a; font-weight: 600; }
+:is(#ios-help, #account-form) button { font: inherit; padding: 10px 22px; color: #14201a; background: #d9b46a; border: 0; cursor: pointer; }
 
 #touch { --r: max(20px, env(safe-area-inset-right)); --b: max(20px, env(safe-area-inset-bottom)); }
 #touch button { position: absolute; right: var(--r); bottom: var(--b); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid rgb(243 236 216 / .55); background: rgb(13 21 18 / .42); pointer-events: auto; touch-action: none; }
@@ -90,3 +90,9 @@ body:not(.playing) :is(#minimap, #clock, #place, #touch, #bag-open, #guide, #buf
 @media (max-width: 560px) { #guide { left: max(12px, env(safe-area-inset-left)); translate: none; max-width: calc(100vw - 210px); }  #buffs { top: 60px; } }
 #bag .equip { margin-bottom: 10px; } #bag :is(.equip, .stats):empty { display: none; }
 @media (max-height: 480px) { #bag section { width: min(640px, 94vw); } #bag .grid { grid-template-columns: repeat(10, 1fr); } #bag .grid i { right: 3px; bottom: 0; font-size: .8rem; } }
+[hidden] { display: none !important; }
+#account-form form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; } #account-form :is(h2, p, form > div) { grid-column: 1 / -1; } #account-form p:empty { display: none; } #account-form p { color: #ffb39c; }
+#account-form label { display: grid; gap: 4px; font-size: .95rem; color: #d3dacb; } #account-form input { min-width: 0; min-height: 44px; padding: 6px 10px; font: inherit; font-size: 1rem; color: #f3ecd8; background: #0a120f; border: 1px solid rgb(217 180 106 / .5); color-scheme: dark; }
+#account-form form > div { display: flex; gap: 10px; } #account-form .cancel { color: #d3dacb; background: none; } #account-form button:disabled { opacity: .6; }
+#account-form :is(input, button):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 2px; }
+@media (max-width: 480px) { #account-form form { grid-template-columns: 1fr; } }

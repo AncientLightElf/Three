@@ -22,7 +22,7 @@
       <p id="status" role="status">Loading the world…</p>
       <div id="start">
         <button id="enter" hidden>Enter the world</button>
-        <div id="account" hidden><button type="button"></button><span></span></div>
+        <div id="account" hidden><button type="button" id="login">Log in</button><button type="button" id="register">Register</button><button type="button" id="logout">Log out</button><span></span></div>
       </div>
       <label id="graphics">Graphics:
         <select>
@@ -39,6 +39,17 @@
       </nav>
       <details><summary>Licences</summary>Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</details>
     </div>
+    <dialog id="account-form" aria-labelledby="account-title">
+      <form>
+        <h2 id="account-title"></h2>
+        <label>Username <input name="uname" required minlength="3" maxlength="16" pattern="[A-Za-z][A-Za-z0-9_]*" title="Letters, digits and _, starting with a letter" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+        <label>Password <input name="password" type="password" required minlength="8" maxlength="100" /></label>
+        <label class="new">Email (optional) <input name="email" type="email" maxlength="120" autocomplete="email" /></label>
+        <label class="new">Birthday (optional) <input name="birthday" type="date" min="1900-01-01" autocomplete="bday" /></label>
+        <p role="alert"></p>
+        <div><button type="submit"></button><button type="button" class="cancel">Cancel</button></div>
+      </form>
+    </dialog>
     <dialog id="ios-help" aria-labelledby="ios-title">
       <h2 id="ios-title">Install on iPhone or iPad</h2>
       <ol>

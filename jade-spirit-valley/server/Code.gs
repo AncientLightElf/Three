@@ -1,19 +1,19 @@
 /**
  * Accounts of Xian Xia, kept in the spreadsheet this script is attached to.
- * The game never touches the sheet. It talks to this script, which checks the Google account behind every request.
- * Setup: README, "Login Google dan database".
+ * The game never touches the sheet. It talks to this script, which checks who is asking.
+ * Setup: README, "Akun dan database".
  */
 const SHEET = 'Db_';
-const DAYS = 90;
+const DAYS = 90, NAME = /^[A-Za-z][A-Za-z0-9_]{2,15}$/, KEY = /^[\w-]{43}$/;
 /**
  * What a new player starts with. Columns are found by their title, so they may stand in any order and others may be added.
- * Upassword and birthday stay empty: Google checks the password, and a password must never be stored in a sheet.
+ * Upassword holds a salted hash that is useless without the SECRET of this script, never the password.
  */
-const START = { UID: '', Uname: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, StarJail: '', FinishJail: '', TotalMati: 0,
+const START = { UID: '', Uname: '', Upassword: '', birthday: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, StarJail: '', FinishJail: '', TotalMati: 0,
   HP: 100, MP: 50, 'Hungry Status': 100, 'Thirsty Status': 100, LockMap: '', Items: '', Hero: '' };
 const NUMBERS = ['PointQuest', 'Lv', 'Exp', 'Gold', 'PK', 'TotalMati', 'HP', 'MP', 'Hungry Status', 'Thirsty Status'];
 
-/** Run once by hand: adds the missing columns on the right and creates the key that signs sessions. */
+/** Run once by hand: adds the missing columns on the right and creates SECRET. Never delete or change that property: every password depends on it. */
 function setup() {
   const s = SpreadsheetApp.getActive().getSheetByName(SHEET), props = PropertiesService.getScriptProperties(), have = titles(s), missing = Object.keys(START).filter((c) => !have.includes(c));
   if (missing.length) {
@@ -23,15 +23,17 @@ function setup() {
   }
   s.setFrozenRows(1);
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
-  if (!props.getProperty('CLIENT_ID')) throw new Error('Columns are ready. Now add CLIENT_ID under Project Settings > Script properties.');
 }
+
+/** opened in a browser: shows that the deployment works */
+function doGet() { return ContentService.createTextOutput('Xian Xia account server is running.'); }
 
 function doPost(e) {
   let out;
   try {
     const text = e.postData.contents;
     if (text.length > 12000) throw new Refusal('bad_request');
-    const q = JSON.parse(text), acts = { login, token, load, save }, act = Object.hasOwn(acts, q?.do) && acts[q.do];
+    const q = JSON.parse(text), acts = { register, login, load, save }, act = Object.hasOwn(acts, q?.do) && acts[q.do];
     if (!act) throw new Refusal('bad_request');
     out = act(q);
   } catch (err) {
@@ -43,25 +45,29 @@ function doPost(e) {
 
 class Refusal extends Error {}
 
-/** login page: a Google ID token becomes a one-time code that only the game that started the login can use */
-function login({ credential, challenge }) {
-  if (!/^[\w-]{43}$/.test(challenge) || typeof credential !== 'string') throw new Refusal('bad_request');
-  const r = UrlFetchApp.fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Refusal('signed_out');
-  const c = JSON.parse(r.getContentText()), own = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(pad(credential.split('.')[1]))).getDataAsString()); // signature checked by Google above
-  if (c.aud !== prop('CLIENT_ID') || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss) || Number(c.exp) * 1000 < Date.now() || own.nonce !== challenge) throw new Refusal('signed_out');
-  const code = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  CacheService.getScriptCache().put(code, JSON.stringify({ challenge, sub: String(c.sub), email: own.email, name: own.name }), 300);
-  return { code };
+/** `key` is derived from the password on the device (PBKDF2), so the password itself never gets here */
+function register({ uname, key, email = '', birthday = '' }) {
+  if (!NAME.test(uname) || !KEY.test(key) || !/^(|[^\s@]{1,64}@[^\s@]{1,60}\.[^\s@.]{2,20})$/.test(email) || !/^(|(19|20)\d\d-[01]\d-[0-3]\d)$/.test(birthday)) throw new Refusal('bad_request');
+  return locked(() => {
+    if (byName(uname)) throw new Refusal('taken');
+    if (count('register', 3600) > 100) throw new Refusal('wait');
+    const id = Utilities.getUuid(), salt = Utilities.getUuid();
+    create({ UID: id, Uname: uname, Upassword: `v1.${salt}.${sign(`${salt}.${key}`)}`, Email: plain(email), birthday });
+    return { token: issue(id), player: enter(id) };
+  });
 }
 
-/** game: the code and the secret it was asked for with become a session */
-function token({ code, verifier }) {
-  if (!/^\w{64}$/.test(code) || typeof verifier !== 'string') throw new Refusal('bad_request');
-  const who = locked(() => { const cache = CacheService.getScriptCache(), v = cache.get(code); cache.remove(code); return v && JSON.parse(v); });
-  if (!who || who.challenge !== web(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier))) throw new Refusal('signed_out');
-  const exp = Math.floor(Date.now() / 1000) + DAYS * 86400;
-  return { token: `${who.sub}.${exp}.${sign(`${who.sub}.${exp}`)}`, player: enter(who.sub, who) };
+function login({ uname, key }) {
+  if (!NAME.test(uname) || !KEY.test(key)) throw new Refusal('wrong');
+  return locked(() => {
+    const tries = `login ${uname.toLowerCase()}`;
+    if (count(tries, 600) > 10) throw new Refusal('wait');
+    const p = byName(uname), [v, salt, hash] = String(p?.get('Upassword') ?? '').split('.');
+    if (v !== 'v1' || hash !== sign(`${salt}.${key}`)) throw new Refusal('wrong');
+    CacheService.getScriptCache().remove(tries);
+    const id = String(p.get('UID'));
+    return { token: issue(id), player: enter(id) };
+  });
 }
 
 /** `state`: progress made without a connection, stored before the account is read */
@@ -84,9 +90,9 @@ function save({ token, state }) {
   return { ok: true };
 }
 
-function enter(id, who) {
+function enter(id) {
   return locked(() => {
-    const p = player(id) ?? (who && create(id, who));
+    const p = player(id);
     if (!p) throw new Refusal('signed_out');
     p.set({ LastLogin: new Date() });
     const at = list(p.get('MapLocations')).map(Number), saved = at.length === 4 && at.every(Number.isFinite), num = (c) => Number(p.get(c)) || 0;
@@ -98,20 +104,19 @@ function enter(id, who) {
 }
 
 /** the row of a player, by column title */
-function player(id) {
-  const s = sheet(), n = s.getLastRow() - 1, i = n < 1 ? -1 : s.getRange(2, s.col.UID, n, 1).getValues().findIndex(([v]) => String(v) === id);
+const player = (id) => where('UID', (v) => v === id), byName = (name) => where('Uname', (v) => v.toLowerCase() === name.toLowerCase());
+function where(column, test) {
+  const s = sheet(), n = s.getLastRow() - 1, i = n < 1 ? -1 : s.getRange(2, s.col[column], n, 1).getValues().findIndex(([v]) => test(String(v)));
   return i < 0 ? null : rowOf(s, i + 2);
 }
 function rowOf(s, row) {
   return { get: (c) => s.getRange(row, s.col[c], 1, 1).getValue(), set: (o) => Object.entries(o).forEach(([c, v]) => s.getRange(row, s.col[c], 1, 1).setValue(v)) };
 }
-function create(id, who) {
+function create(values) {
   const s = sheet(), row = s.getLastRow() + 1;
   if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200);
   for (const c of Object.keys(START)) s.getRange(row, s.col[c], 1, 1).setNumberFormat(c === 'LastLogin' ? 'yyyy-mm-dd hh:mm:ss' : NUMBERS.includes(c) ? '0' : '@');
-  const p = rowOf(s, row);
-  p.set({ ...START, UID: id, Uname: plain(who.name), Email: plain(who.email) });
-  return p;
+  rowOf(s, row).set({ ...START, ...values });
 }
 
 /** nothing a client sends reaches the sheet unchecked */
@@ -122,6 +127,8 @@ function clean(s) {
   if (!/^[a-z]{1,20}$/.test(s.hero)) throw new Refusal('bad_request');
   return { at: [num(s.x, 5000), num(s.y, 5000), num(s.z, 5000), num(s.yaw, 1000)], hero: s.hero, items: pairs(s.items, /^[a-z]{1,30}$/, (v) => Math.min(99, Math.max(0, Math.floor(Number(v) || 0)))), maps: pairs(s.maps, /^[A-Za-z][A-Za-z ']{0,39}$/, Boolean) };
 }
+
+function issue(id) { const exp = Math.floor(Date.now() / 1000) + DAYS * 86400; return `${id}.${exp}.${sign(`${id}.${exp}`)}`; }
 
 function session(t) {
   const [id, exp, sig] = String(t).split('.');
@@ -135,10 +142,16 @@ function sheet() {
   return { col, getRange: (...a) => s.getRange(...a), getLastRow: () => s.getLastRow(), getMaxRows: () => s.getMaxRows(), insertRowsAfter: (...a) => s.insertRowsAfter(...a) };
 }
 function titles(s) { const n = s.getLastColumn(); return n ? s.getRange(1, 1, 1, n).getValues()[0].map((v) => String(v).trim()) : []; }
+/** how often something happened within the last `seconds` */
+function count(what, seconds) { const c = CacheService.getScriptCache(), n = Number(c.get(what) ?? 0) + 1; c.put(what, String(n), seconds); return n; }
+
+let holding = false;
 function locked(f) {
+  if (holding) return f();
   const l = LockService.getScriptLock();
   l.waitLock(15000);
-  try { const r = f(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); }
+  holding = true;
+  try { const r = f(); SpreadsheetApp.flush(); return r; } finally { holding = false; l.releaseLock(); }
 }
 
 const list = (v) => String(v).split(',').map((x) => x.trim()).filter(Boolean);
@@ -146,5 +159,4 @@ const list = (v) => String(v).split(',').map((x) => x.trim()).filter(Boolean);
 const plain = (v) => String(v ?? '').replace(/^[\s=+\-@']+/, '').slice(0, 120);
 const prop = (k) => { const v = PropertiesService.getScriptProperties().getProperty(k); if (!v) throw new Error(`Script property ${k} is missing`); return v; };
 const web = (bytes) => Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, '');
-const pad = (s) => s + '='.repeat((4 - (s.length % 4)) % 4);
 const sign = (v) => web(Utilities.computeHmacSha256Signature(v, prop('SECRET')));

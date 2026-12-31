@@ -1,13 +1,10 @@
 // Runs server/Code.gs outside Google: a sheet in memory and stand-ins for the services it uses.
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-export const CLIENT = 'test.apps.googleusercontent.com';
-export const idToken = (claims) => `h.${Buffer.from(JSON.stringify({ aud: CLIENT, iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 600, ...claims })).toString('base64url')}.good`;
-
 export function appsScript() {
-  const rows = [['UID', 'Uname', 'Upassword', 'birthday', 'Email', 'LastLogin', 'MapLocations', 'Equipment', 'Mounth', 'Pet', 'UnlockMap', 'TitleQuest', 'PointQuest', 'Lv', 'Exp', 'Gold', 'PayEquipt', 'PK', 'StarJail', 'FinishJail', 'TotalMati']], cache = new Map(), props = new Map([['CLIENT_ID', CLIENT]]);
+  const rows = [['UID', 'Uname', 'Upassword', 'birthday', 'Email', 'LastLogin', 'MapLocations', 'Equipment', 'Mounth', 'Pet', 'UnlockMap', 'TitleQuest', 'PointQuest', 'Lv', 'Exp', 'Gold', 'PayEquipt', 'PK', 'StarJail', 'FinishJail', 'TotalMati']], cache = new Map(), props = new Map();
   const cell = (r, c) => rows[r - 1]?.[c - 1] ?? '', put = (r, c, v) => { while (rows.length < r) rows.push([]); rows[r - 1][c - 1] = v; };
   const range = (r, c, h = 1, w = 1) => {
     const o = {
@@ -25,10 +22,9 @@ export function appsScript() {
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) },
-    UrlFetchApp: { fetch: (url) => { const t = new URL(url).searchParams.get('id_token'), ok = t.endsWith('.good'); return { getResponseCode: () => (ok ? 200 : 400), getContentText: () => (ok ? Buffer.from(t.split('.')[1], 'base64url').toString() : '{}') }; } },
     Utilities: {
-      DigestAlgorithm: { SHA_256: 'sha256' }, getUuid: randomUUID, computeDigest: (a, v) => createHash(a).update(v).digest(), computeHmacSha256Signature: (v, k) => createHmac('sha256', k).update(v).digest(),
-      base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64').replaceAll('+', '-').replaceAll('/', '_'), base64DecodeWebSafe: (s) => Buffer.from(s, 'base64url'), newBlob: (b) => ({ getDataAsString: () => b.toString() }),
+      getUuid: randomUUID, computeHmacSha256Signature: (v, k) => createHmac('sha256', k).update(v).digest(),
+      base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64').replaceAll('+', '-').replaceAll('/', '_'),
     },
   });
   vm.runInContext(readFileSync(new URL('../../server/Code.gs', import.meta.url), 'utf8'), context);

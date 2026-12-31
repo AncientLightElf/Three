@@ -15,6 +15,7 @@ import { Actor } from './heroes/actor';
 import { elf } from './heroes/elf';
 import { inosuke } from './heroes/inosuke';
 import { Stage, type Kit } from './heroes/kit';
+import { accountForm } from './ui/account';
 import { Bag } from './ui/bag';
 import { Blossoms } from './world/blossoms';
 import { G, installGlobals } from './shaders/globals';
@@ -217,9 +218,7 @@ async function boot() {
       if (place && h >= 0) { hero = h; show(); }
       if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };
-    const signing = $('#account'), [sign, who] = [signing.querySelector('button')!, signing.querySelector('span')!];
-    const describe = () => { signing.hidden = !account.available; who.textContent = account.name ? `Signed in as ${account.name}` : ''; sign.textContent = account.name ? 'Sign out' : 'Sign in with Google'; };
-    sign.onclick = () => { if (account.name === undefined) return void account.signIn(); items.restore(); hud.unlocked.clear(); start(); account.signOut(); };
+    const describe = accountForm(account, () => { items.restore(); hud.unlocked.clear(); start(); account.signOut(); });
     status.textContent = 'Opening your account…';
     await Promise.race([opened, new Promise((r) => setTimeout(r, 12000))]);
     restore(true); describe();

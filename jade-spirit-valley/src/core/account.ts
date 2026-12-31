@@ -5,13 +5,20 @@ export interface Profile { stats: Stats; name: string; at: { x: number; y: numbe
 interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State }
 type Reply = { error?: string; token?: string; player?: Profile };
 
-const KEY = 'account', PENDING = 'login', SITE = 'https://ancientlightelf.github.io/Three/', EVERY = 60;
-/** the Android app, which signs in through the browser */
+export interface Details { uname: string; password: string; email?: string; birthday?: string }
+
+const KEY = 'account', EVERY = 60;
 export const isApp = navigator.userAgent.includes('ImmortalRealmApp');
+const PROBLEMS: Record<string, string> = { taken: 'That username is taken.', wrong: 'Wrong username or password.', wait: 'Too many attempts. Try again in a few minutes.', bad_request: 'Please check what you filled in.' };
 
-const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+/** The password stays on the device. What leaves it is slow to compute, so a leaked key cannot be turned back into a password by guessing quickly. */
+async function derive(uname: string, password: string) {
+  const text = new TextEncoder(), secret = await crypto.subtle.importKey('raw', text.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: text.encode(`xian-xia:${uname.toLowerCase()}`), iterations: 600000 }, secret, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
 
-/** Google account of the player. The game works the same without one, and without a connection. */
+/** Account of the player. The game works the same without one, and without a connection. */
 export class Account {
   profile?: Profile;
   onChange?: () => void;
@@ -22,29 +29,26 @@ export class Account {
 
   get available() { return this.api !== ''; }
   /** undefined when signed out */
-  get name() { return this.kept && (this.kept.name || 'cultivator'); }
+  get name() { return this.kept?.name; }
   /** progress of the last visit when the server could not be reached */
   get unsent() { return this.kept?.unsent; }
 
   /** resolves when the account has been read, or could not be */
   async open() {
     try { this.kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { /* damaged or no storage: signed out */ }
-    addEventListener('login-code', (e) => void this.redeem((e as CustomEvent<string>).detail));
-    const code = /^#code=(\w{64})$/.exec(location.hash)?.[1];
-    if (code) history.replaceState(null, '', location.pathname + location.search);
     try {
-      const { clientId, api } = await (await fetch('account.json')).json() as { clientId: string; api: string };
-      if (!clientId || !api) return;
-      this.api = api;
-      if (code) await this.redeem(code);
-      else if (this.kept) await this.load();
+      this.api = (await (await fetch('account.json')).json() as { api: string }).api;
+      if (this.api && this.kept) await this.load();
     } catch (e) { console.warn('account', e); }
   }
 
-  async signIn() {
-    const verifier = base64(crypto.getRandomValues(new Uint8Array(32))), challenge = base64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-    localStorage.setItem(PENDING, verifier); sessionStorage.setItem('back', location.search);
-    location.href = `${isApp ? `${SITE}login.html?app&` : 'login.html?'}challenge=${challenge}`;
+  /** resolves to what went wrong, or to nothing */
+  async enter(how: 'register' | 'login', { password, ...rest }: Details): Promise<string | undefined> {
+    try {
+      const r = await this.ask({ do: how, key: await derive(rest.uname, password), ...rest });
+      if (!r.token || !r.player) return PROBLEMS[r.error ?? ''] ?? 'Something went wrong. Please try again.';
+      this.profile = r.player; this.keep({ token: r.token, name: r.player.name }); this.onChange?.();
+    } catch { return 'The server could not be reached. Check your connection.'; }
   }
 
   signOut() { this.keep(undefined); this.profile = undefined; this.onChange?.(); }
@@ -68,15 +72,6 @@ export class Account {
     const { token, unsent } = this.kept!, r = await this.ask({ do: 'load', token, state: unsent });
     if (r.error === 'signed_out') this.signOut();
     else if (r.player) { this.profile = r.player; this.keep({ token, name: r.player.name }); this.onChange?.(); }
-  }
-
-  private async redeem(code: string) {
-    const verifier = localStorage.getItem(PENDING);
-    if (!verifier || !this.available) return;
-    localStorage.removeItem(PENDING);
-    const r = await this.ask({ do: 'token', code, verifier }).catch((): Reply => ({}));
-    if (r.token && r.player) { this.profile = r.player; this.keep({ token: r.token, name: r.player.name }); }
-    this.onChange?.();
   }
 
   private keep(k?: Kept) {
