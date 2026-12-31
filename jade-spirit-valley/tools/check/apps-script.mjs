@@ -7,17 +7,17 @@ export const CLIENT = 'test.apps.googleusercontent.com';
 export const idToken = (claims) => `h.${Buffer.from(JSON.stringify({ aud: CLIENT, iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 600, ...claims })).toString('base64url')}.good`;
 
 export function appsScript() {
-  const rows = [], cache = new Map(), props = new Map([['CLIENT_ID', CLIENT]]), formats = [];
+  const rows = [['UID', 'Uname', 'Upassword', 'birthday', 'Email', 'LastLogin', 'MapLocations', 'Equipment', 'Mounth', 'Pet', 'UnlockMap', 'TitleQuest', 'PointQuest', 'Lv', 'Exp', 'Gold', 'PayEquipt', 'PK', 'StarJail', 'FinishJail', 'TotalMati']], cache = new Map(), props = new Map([['CLIENT_ID', CLIENT]]);
   const cell = (r, c) => rows[r - 1]?.[c - 1] ?? '', put = (r, c, v) => { while (rows.length < r) rows.push([]); rows[r - 1][c - 1] = v; };
   const range = (r, c, h = 1, w = 1) => {
     const o = {
       getValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => cell(r + i, c + j))), getValue: () => cell(r, c), setValue: (v) => (put(r, c, v), o),
       setValues: (vs) => { if (vs.length !== h || vs.some((v) => v.length !== w)) throw new Error('size of data and range differ'); vs.forEach((v, i) => v.forEach((x, j) => put(r + i, c + j, x))); return o; },
-      setNumberFormats: (f) => (formats.push(f), o), setFontWeight: () => o,
+      setNumberFormat: () => o,
     };
     return o;
   };
-  const sheet = { getRange: range, getLastRow: () => rows.reduce((n, r, i) => (r.some((v) => v !== undefined && v !== '') ? i + 1 : n), 0), getMaxRows: () => 1000, insertRowsAfter() {}, setFrozenRows() {} };
+  const sheet = { getRange: range, getLastRow: () => rows.reduce((n, r, i) => (r.some((v) => v !== undefined && v !== '') ? i + 1 : n), 0), getLastColumn: () => Math.max(0, ...rows.map((r) => r.length)), getMaxRows: () => 1000, getMaxColumns: () => 26, insertRowsAfter() {}, insertColumnsAfter() {}, setFrozenRows() {} };
   const context = vm.createContext({
     console: { error: (e) => { context.lastError = e; } },
     SpreadsheetApp: { getActive: () => ({ getSheetByName: (n) => (n === 'Db_' ? sheet : null) }), flush() {} },
@@ -34,5 +34,5 @@ export function appsScript() {
   vm.runInContext(readFileSync(new URL('../../server/Code.gs', import.meta.url), 'utf8'), context);
   context.setup();
   const post = (body) => JSON.parse(context.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text);
-  return { rows, formats, context, post };
+  return { rows, context, post };
 }

@@ -213,7 +213,7 @@ async function boot() {
     const restore = (place: boolean) => {
       const { profile: was, unsent } = account, at = was ? was.at : unsent, h = KITS.findIndex((k) => k.id === (was ?? unsent)?.hero), edge = hf.half - 20;
       if (was?.items) items.restore(was.items);
-      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.equip(was?.equip ?? []);
+      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.show(was);
       if (place && h >= 0) { hero = h; show(); }
       if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };

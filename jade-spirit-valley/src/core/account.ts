@@ -1,6 +1,7 @@
 /** what is kept for a player between visits */
 export interface State { x: number; y: number; z: number; yaw: number; hero: string; items: Record<string, number>; /** place → unlocked */ maps: Record<string, boolean> }
-export interface Profile { name: string; at: { x: number; y: number; z: number; yaw: number } | null; hero: string; items: Record<string, number> | null; unlocked: string[]; equip: string[] }
+export interface Stats { title: string; lv: number; exp: number; hp: number; mp: number; hungry: number; thirsty: number; gold: number; point: number }
+export interface Profile { stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; hero: string; items: Record<string, number> | null; unlocked: string[]; equip: string[] }
 interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State }
 type Reply = { error?: string; token?: string; player?: Profile };
 

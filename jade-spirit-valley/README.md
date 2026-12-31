@@ -124,18 +124,18 @@ cd android && ./gradlew assembleRelease
 
 ## Login Google dan database
 
-Pemain bisa masuk dengan Google dari layar loading. Yang disimpan: login terakhir, koordinat dan hero terakhir, isi tas, tempat yang sudah dan belum di-unlock (unlock = pernah didatangi), dan equipment berbayar. Tanpa login game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
+Pemain bisa masuk dengan Google dari layar loading. Yang disimpan: login terakhir, koordinat dan hero terakhir, isi tas, tempat yang sudah dan belum di-unlock (unlock = pernah didatangi), equipment berbayar, dan stat (Lv, Exp, HP, MP, title, point, gold, hungry, thirsty). Tanpa login game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
 
 Game tidak menyentuh spreadsheet. `server/Code.gs` (Google Apps Script yang menempel di spreadsheet) memeriksa akun Google di setiap permintaan. Selama `public/account.json` kosong, tombol login tidak muncul.
 
 1. **Spreadsheet → Share → General access: Restricted.** Isinya email pemain; script tetap bisa menulis karena berjalan sebagai pemilik sheet.
 2. [Google Cloud Console](https://console.cloud.google.com/auth/clients) → buat **OAuth client ID** jenis **Web application**. Authorized JavaScript origins: `https://ancientlightelf.github.io`. Di **Audience**, tekan **Publish app** supaya semua orang bisa login.
 3. Spreadsheet → **Extensions → Apps Script**, tempel isi `server/Code.gs`. **Project Settings → Script properties**: tambahkan `CLIENT_ID` berisi client ID tadi.
-4. Jalankan fungsi `setup` sekali dan beri izin. Baris judul di tab `Db_` terisi otomatis.
+4. Jalankan fungsi `setup` sekali dan beri izin. Kolom yang sudah ada di tab `Db_` dipakai apa adanya; yang kurang (`HP`, `MP`, `Hungry Status`, `Thirsty Status`, `LockMap`, `Items`, `Hero`) ditambah di kanan. Urutan kolom boleh diubah, judulnya jangan.
 5. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Salin URL yang berakhiran `/exec`.
 6. Isi `public/account.json`: `{ "clientId": "…apps.googleusercontent.com", "api": "https://script.google.com/macros/s/…/exec" }`. Keduanya bukan rahasia. Jangan pernah menaruh client secret di repo.
 
-Kolom `paid_equip` hanya diisi dari spreadsheet, dipisah koma; game tidak punya jalan untuk mengubahnya. Isi tas dan koordinat dikirim oleh game, jadi pemain yang paham teknis bisa memalsukannya: jangan simpan barang berbayar di kolom `items`.
+Game hanya bisa mengubah `MapLocations`, `UnlockMap`, `LockMap`, `Items`, dan `Hero`. Stat, `Gold`, `Equipment`, dan `PayEquipt` (dipisah koma) hanya bisa diubah dari spreadsheet atau dari `Code.gs`. `Upassword` dan `birthday` sengaja kosong: password diperiksa Google dan tidak boleh disimpan di sheet. Isi tas dan koordinat dikirim oleh game, jadi pemain yang paham teknis bisa memalsukannya: jangan simpan barang berbayar di kolom `Items`.
 
 Kalau `Code.gs` berubah: **Deploy → Manage deployments → Edit → New version**, URL-nya tetap.
 

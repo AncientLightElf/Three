@@ -1,3 +1,4 @@
+import type { Profile } from '../core/account';
 import { ITEMS, SLOTS, type Inventory, type Item } from '../game/inventory';
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -16,7 +17,7 @@ export class Bag {
     const { button: b, panel: p } = this;
     b.id = 'bag-open'; b.innerHTML = svg(PACK); b.setAttribute('aria-label', 'Inventory'); b.title = 'Inventory (B)'; b.onclick = () => this.toggle();
     p.id = 'bag'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Inventory');
-    p.innerHTML = `<section><header><h2>Inventory</h2><button class="close" aria-label="Close">${svg('M6 6l12 12M18 6L6 18')}</button></header><div class="grid"></div><p class="equip"></p><footer><div><b></b><p></p></div><button class="use">Use</button></footer></section>`;
+    p.innerHTML = `<section><header><h2>Inventory</h2><button class="close" aria-label="Close">${svg('M6 6l12 12M18 6L6 18')}</button></header><p class="stats"></p><div class="grid"></div><p class="equip"></p><footer><div><b></b><p></p></div><button class="use">Use</button></footer></section>`;
     p.addEventListener('click', (e) => { if (e.target === p) this.toggle(false); });
     p.querySelector<HTMLElement>('.close')!.onclick = () => this.toggle(false);
     p.querySelector<HTMLElement>('.use')!.onclick = () => { if (this.items.take(this.picked)) { const i = this.picked; this.toggle(false); this.onUse?.(i); } };
@@ -26,8 +27,12 @@ export class Bag {
     this.draw();
   }
 
-  /** bought equipment, from the account */
-  equip(names: string[]) { this.panel.querySelector('.equip')!.textContent = names.length ? `Equipment: ${names.join(', ')}` : ''; }
+  /** stats and equipment of the account; empty for a guest */
+  show(p?: Profile) {
+    const s = p?.stats;
+    this.panel.querySelector('.stats')!.textContent = p && s ? [p.name, s.title, `LV ${s.lv}`, `EXP ${s.exp}`, `HP ${s.hp}`, `MP ${s.mp}`, `Hungry ${s.hungry}`, `Thirsty ${s.thirsty}`, `Gold ${s.gold}`, `Point ${s.point}`].filter(Boolean).join(' · ') : '';
+    this.panel.querySelector('.equip')!.textContent = p?.equip.length ? `Equipment: ${p.equip.join(', ')}` : '';
+  }
 
   toggle(open = !this.open) {
     if (open === this.open) return;
