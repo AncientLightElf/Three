@@ -1,0 +1,18 @@
+name: Check the published Mac app on Apple Silicon
+on:
+  push:
+    branches: [claude/youthful-ritchie-gl5pz1]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-14] } }
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          until curl -sfL -o app.dmg https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-mac.dmg; do sleep 15; done
+          hdiutil attach -quiet -mountpoint /tmp/icr app.dmg
+          "/tmp/icr/Immortal Cultivations Realm.app/Contents/MacOS/Immortal Cultivations Realm" --remote-debugging-port=9333 2>/dev/null &
+          node jade-spirit-valley/tools/check/desktop.mjs 9333
