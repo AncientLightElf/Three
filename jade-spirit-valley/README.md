@@ -65,6 +65,7 @@ public/assets/
   terrain/           height, shadow, mask, farm, flow, layout.json
 tests/               npm test: preset, terrain, aset
 docs/ASSETS.md       daftar aset dan lisensi
+android/, desktop/     pembungkus aplikasi
 tools/               generator aset (Python/Blender) dan tes browser
 ```
 
@@ -91,15 +92,31 @@ Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; b
 
 Setiap push ke `main` menguji, mem-build, dan men-deploy lewat `.github/workflows/pages.yml` ke https://ancientlightelf.github.io/Three/. Syaratnya **Settings → Pages → Source: GitHub Actions**.
 
-### APK Android
+## Aplikasi Android, Windows, dan Mac
 
-Folder `android/` berisi aplikasi WebView kecil yang membungkus hasil `npm run build`, jadi game jalan offline (Android 8+, landscape). Workflow yang sama membangun APK dan menaruhnya di https://ancientlightelf.github.io/Three/download/immortal-cultivations-realm.apk; tombol unduhnya ada di layar loading. Build lokal (butuh Android SDK dan JDK 17+):
+Tiap push ke `main` juga membangun installer dan mengganti isi rilis [`unduhan`](https://github.com/AncientLightElf/Three/releases/tag/unduhan). Tautannya tetap dan dipakai tombol di layar loading. Semua versi jalan offline.
+
+| Platform | File | Sumber |
+|---|---|---|
+| Android 8+ | [APK](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm.apk) | `android/`: WebView yang memuat hasil `npm run build` |
+| Windows 10+ (x64) | [installer .exe](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-windows.exe) | `desktop/`: Electron |
+| macOS (Intel dan Apple Silicon) | [.dmg](https://github.com/AncientLightElf/Three/releases/download/unduhan/immortal-cultivations-realm-mac.dmg) | `desktop/`: Electron |
+
+Aplikasi belum memakai sertifikat berbayar:
+
+- **Windows:** SmartScreen memberi peringatan → **More info → Run anyway**.
+- **Mac:** buka sekali, lalu **System Settings → Privacy & Security → Open Anyway**.
+- **Android:** izinkan pemasangan dari browser. APK ditandatangani debug key baru di tiap build, jadi versi lama harus di-uninstall dulu. Supaya bisa update langsung, isi secret repo `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, dan `ANDROID_KEY_ALIAS`.
+
+Build lokal, setelah `npm run build`:
 
 ```bash
-npm run build && cd android && ./gradlew assembleRelease
+cd android && ./gradlew assembleRelease
 ```
 
-Tanpa secret, APK ditandatangani dengan debug key baru di tiap build, sehingga versi lama harus di-uninstall sebelum memasang yang baru. Supaya bisa update langsung, isi secret repo `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, dan `ANDROID_KEY_ALIAS`.
+```bash
+cd desktop && npm ci && npm run dist
+```
 
 ## Tes
 
