@@ -24,12 +24,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/setup-java@v4
+      - uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: 21
-      - name: Build Android APK
-        working-directory: jade-spirit-valley/android
+          name: web
+          path: jade-spirit-valley/dist
+          retention-days: 1
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: jade-spirit-valley/dist
+
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: jade-spirit-valley/dist }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - working-directory: jade-spirit-valley/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -40,33 +53,79 @@ jobs:
             printf %s "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
           fi
           ./gradlew --no-daemon assembleRelease
-          mkdir -p ../dist/download
-          mv app/build/outputs/apk/release/app-release.apk ../dist/download/immortal-cultivations-realm.apk
-          ls -l ../dist/download
-      - uses: actions/upload-pages-artifact@v3
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/immortal-cultivations-realm.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "${{ runner.temp }}/immortal-cultivations-realm.apk", retention-days: 7 }
+
+  desktop:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: macos-latest, name: mac }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: jade-spirit-valley/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: jade-spirit-valley/dist }
+      - uses: actions/setup-node@v4
         with:
-          path: jade-spirit-valley/dist
+          node-version: 22
+          cache: npm
+          cache-dependency-path: jade-spirit-valley/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Install it and enter the world
+        timeout-minutes: 8
+        run: |
+          ls -l out
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Start-Process -Wait out/immortal-cultivations-realm-windows.exe -ArgumentList '/S'"
+            app=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name 'Immortal*.exe' | head -1)
+          else
+            hdiutil attach -quiet -mountpoint /tmp/icr out/immortal-cultivations-realm-mac.dmg
+            codesign --verify --deep --strict --verbose=1 "/tmp/icr/Immortal Cultivations Realm.app"
+            app="/tmp/icr/Immortal Cultivations Realm.app/Contents/MacOS/Immortal Cultivations Realm"
+          fi
+          "$app" --remote-debugging-port=9333 --enable-unsafe-swiftshader &
+          node ../tools/check/desktop.mjs 9333 out/smoke.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: jade-spirit-valley/desktop/out/immortal-cultivations-realm-*.*
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "smoke-${{ matrix.name }}", path: jade-spirit-valley/desktop/out/smoke.jpg }
 
   smoke:
-    needs: build
+    needs: android
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: github-pages }
+        with: { name: android, path: download }
       - run: |
-          tar xf artifact.tar ./download
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           cat > smoke.sh <<'S'
           adb install -r download/immortal-cultivations-realm.apk
           adb logcat -c
           adb shell am start -W -n io.github.ancientlightelf.immortalrealm/.MainActivity
-          for i in $(seq 40); do sleep 10; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > u.xml; grep -oE 'text="[^"]+"' u.xml | tr '\n' ' ' | cut -c1-300; echo; grep -q 'Masuk ke dunia' u.xml && break; done
+          sleep 5
+          adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof io.github.ancientlightelf.immortalrealm | tr -d '\r')
+          node jade-spirit-valley/tools/check/desktop.mjs 9333; r=$?
           adb exec-out screencap -p > 1.png
-          set -- $(grep -oE 'text="Masuk ke dunia"[^>]*bounds="[^"]+"' u.xml | grep -oE '[0-9]+' | tail -4)
-          adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
-          sleep 45; adb exec-out screencap -p > 2.png
           adb logcat -d | grep -E 'chromium|AndroidRuntime|immortalrealm' | cut -c1-300 | tail -40
+          exit $r
           S
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -79,6 +138,25 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: smoke, path: "*.png" }
+
+  # one rolling release, so that the links on the loading screen never change
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{android,windows,mac}", path: files, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          notes="Build terbaru dari ${GITHUB_SHA::7}. Main di browser: https://ancientlightelf.github.io/Three/"
+          gh release view unduhan >/dev/null 2>&1 || gh release create unduhan --target "$GITHUB_SHA" --title "Immortal Cultivations Realm" --notes "$notes"
+          gh release upload unduhan files/*.apk files/*.exe files/*.dmg --clobber
+          gh release edit unduhan --notes "$notes"
 
   deploy:
     if: github.ref == 'refs/heads/main'

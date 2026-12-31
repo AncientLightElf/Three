@@ -91,6 +91,16 @@ Posisi sungai, desa, sawah, dan jalan ada di awal `tools/terrain/generate.py`; b
 
 Setiap push ke `main` menguji, mem-build, dan men-deploy lewat `.github/workflows/pages.yml` ke https://ancientlightelf.github.io/Three/. Syaratnya **Settings → Pages → Source: GitHub Actions**.
 
+### APK Android
+
+Folder `android/` berisi aplikasi WebView kecil yang membungkus hasil `npm run build`, jadi game jalan offline (Android 8+, landscape). Workflow yang sama membangun APK dan menaruhnya di https://ancientlightelf.github.io/Three/download/immortal-cultivations-realm.apk; tombol unduhnya ada di layar loading. Build lokal (butuh Android SDK dan JDK 17+):
+
+```bash
+npm run build && cd android && ./gradlew assembleRelease
+```
+
+Tanpa secret, APK ditandatangani dengan debug key baru di tiap build, sehingga versi lama harus di-uninstall sebelum memasang yang baru. Supaya bisa update langsung, isi secret repo `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, dan `ANDROID_KEY_ALIAS`.
+
 ## Tes
 
 ```bash
