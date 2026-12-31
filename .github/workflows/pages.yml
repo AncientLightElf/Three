@@ -98,6 +98,7 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - name: Install it and enter the world
         timeout-minutes: 8
+        env: { NO_GPU: "${{ matrix.name == 'mac' && '1' || '' }}" }      # the Intel Mac runner has no GPU
         run: |
           ls -l out
           if [ "$RUNNER_OS" = Windows ]; then
