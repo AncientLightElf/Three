@@ -86,6 +86,7 @@ function save({ token, state }) {
     const known = new Set([...list(p.get('UnlockMap')), ...c.maps]); // a place once unlocked stays unlocked
     // everything else (Lv, Gold, PayEquipt, ...) is decided here or in the sheet, never by the game client
     p.set({ MapLocations: c.at.join(', '), UnlockMap: [...known].join(', ') });
+    if (c.hero && c.hero !== hero(id)) PropertiesService.getScriptProperties().setProperty(`hero ${id}`, c.hero);
   });
   return { ok: true };
 }
@@ -139,11 +140,14 @@ function enter(id) {
     p.set({ LastLogin: new Date() });
     const at = list(p.get('MapLocations')).map(Number), saved = at.length === 4 && at.every(Number.isFinite), num = (c) => Number(p.get(c)) || 0;
     return {
-      name: String(p.get('Uname')), at: saved ? { x: at[0], y: at[1], z: at[2], yaw: at[3] } : null, unlocked: list(p.get('UnlockMap')), equip: [...list(p.get('Equipment')), ...list(p.get('PayEquipt'))],
+      name: String(p.get('Uname')), hero: hero(id), at: saved ? { x: at[0], y: at[1], z: at[2], yaw: at[3] } : null, unlocked: list(p.get('UnlockMap')), equip: [...list(p.get('Equipment')), ...list(p.get('PayEquipt'))],
       stats: { title: String(p.get('TitleQuest')), lv: num('Lv'), exp: num('Exp'), gold: num('Gold'), point: num('PointQuest') },
     };
   });
 }
+
+/** the one hero of an account, kept beside the sheet in the script properties */
+const hero = (id) => PropertiesService.getScriptProperties().getProperty(`hero ${id}`) ?? '';
 
 /** the row of a player, by column title */
 const player = (id) => where('UID', (v) => v === id), byName = (name) => where('Uname', (v) => v.toLowerCase() === name.toLowerCase());
@@ -166,7 +170,7 @@ function clean(s) {
   if (!s || typeof s !== 'object') throw new Refusal('bad_request');
   const num = (v, max) => { if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > max) throw new Refusal('bad_request'); return Math.round(v * 100) / 100; };
   const maps = Object.entries(s.maps ?? {}).slice(0, 60).filter(([k, v]) => v && /^[A-Za-z][A-Za-z ']{0,39}$/.test(k)).map(([k]) => k);
-  return { at: [num(s.x, 5000), num(s.y, 5000), num(s.z, 5000), num(s.yaw, 1000)], maps };
+  return { at: [num(s.x, 5000), num(s.y, 5000), num(s.z, 5000), num(s.yaw, 1000)], maps, hero: /^[a-z]{2,20}$/.test(s.hero ?? '') ? s.hero : '' };
 }
 
 function issue(id) { const exp = Math.floor(Date.now() / 1000) + DAYS * 86400; return `${id}.${exp}.${sign(`${id}.${exp}`)}`; }

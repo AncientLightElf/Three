@@ -78,3 +78,12 @@ test('columns the game can do without may be removed', () => {
 });
 
 test('a missing column stops writes', () => { const s = appsScript(), { token } = signIn(s), before = JSON.stringify(s.rows[1]); s.rows[0][s.rows[0].indexOf('UnlockMap')] = 'x'; assert.equal(s.post({ do: 'save', token, state }).error, 'failed'); assert.equal(JSON.stringify(s.rows[1]), before); });
+
+test('an account keeps its one hero, on every device', () => {
+  const s = appsScript(), { token, player } = signIn(s), { hero, ...old } = state;
+  assert.equal(player.hero, ''); const load = () => s.post({ do: 'load', token }).player.hero;
+  s.post({ do: 'save', token, state: old }); assert.equal(load(), '', 'games that do not tell the hero change nothing');
+  s.post({ do: 'save', token, state }); assert.equal(load(), hero); s.post({ do: 'save', token, state: old }); assert.equal(load(), hero);
+  s.post({ do: 'save', token, state: { ...state, hero: '=1+1' } }); assert.equal(load(), hero);
+  assert.equal(s.post({ do: 'login', uname: 'Lin', key }).player.hero, hero); assert.equal(signIn(s, { uname: 'Mei' }).player.hero, '');
+});
