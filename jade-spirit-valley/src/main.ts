@@ -32,6 +32,7 @@ import { Soundscape } from './core/audio';
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
+if (/ImmortalRealmApp|iPhone|iPad/.test(navigator.userAgent)) $('#apk').remove();
 
 async function boot() {
   intro.classList.add('loading');

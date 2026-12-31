@@ -24,6 +24,7 @@ export class Soundscape {
   /** must be called from a user gesture */
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
+    document.addEventListener('visibilitychange', () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()));
     const c = (this.ctx = new AudioContext()), len = c.sampleRate * 4;
     this.master = new GainNode(c, { gain: 0 }); this.master.connect(new DynamicsCompressorNode(c)).connect(c.destination);
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, c.currentTime, 1.2);
