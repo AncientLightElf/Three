@@ -41,7 +41,7 @@ test('a second device takes the seat over, the silent are dropped, a forgotten p
 });
 
 test('positions of others are checked, voices fade out at 50 m', () => {
-  const pose = { x: 1.5, y: 2, z: -3, yaw: 1, speed: 2, vy: 0, moveTime: 0.5, grounded: true, swimming: false, hero: 'elf', move: 'dance' };
+  const pose = { x: 1.5, y: 2, z: -3, yaw: 1, speed: 2, vy: 0, moveTime: 0.5, grounded: true, swimming: false, hero: 'elf', move: 'dance', ride: 'sword', pet: '' };
   assert.deepEqual(readPose(writePose(pose, 'near')), { pose, mode: 'near' });
   for (const bad of ['', '{}', 'null', '[1,2]', '[1e9,0,0,0,0,0,0,1,0,"elf","",1]', '["a",0,0,0,0,0,0]', '[null,0,0,0,0,0,0]']) assert.equal(readPose(bad), undefined, bad);
   assert.equal(loudness(3), 1); assert.equal(loudness(50), 0); assert.equal(loudness(80), 0); assert.ok(loudness(10) > loudness(30) && loudness(30) > 0);

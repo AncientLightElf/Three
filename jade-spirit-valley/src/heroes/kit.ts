@@ -49,6 +49,8 @@ export interface Talk {
 /** Everything that makes a hero different. One file per hero, see elf.ts and inosuke.ts. */
 export interface Kit {
   id: string;
+  name: string;
+  gender: 'female' | 'male';
   color: RGB;
   /** light ribbons drawn while striking: a bone and the inner and outer edge of the ribbon in its space */
   ribbons: { bone: string; from: Vec; to: Vec }[];

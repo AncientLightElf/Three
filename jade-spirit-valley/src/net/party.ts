@@ -4,7 +4,7 @@ import type { Soundscape } from '../core/audio';
 export const NEAR = 50;
 /** nobody hears you, only party members close by do, or the whole party does */
 export type Mode = 'off' | 'near' | 'party';
-export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; vy: number; grounded: boolean; swimming: boolean; hero: string; move: string; moveTime: number }
+export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; vy: number; grounded: boolean; swimming: boolean; hero: string; move: string; moveTime: number; /** '' without one */ ride: string; pet: string }
 export interface Meeting { error?: string; code?: string; members?: { tab: string; name: string }[]; mail?: { from: string; data: string }[] }
 interface Host {
   ask(q: object): Promise<Meeting>;
@@ -28,10 +28,10 @@ export function readPose(data: unknown): { pose: Pose; mode: Mode } | undefined 
   try {
     const v = JSON.parse(String(data).slice(0, 400)) as unknown[], n = v.slice(0, 7) as number[], [x, y, z, yaw, speed, vy, moveTime] = n;
     if (n.length < 7 || !n.every((k) => Number.isFinite(k) && Math.abs(k) < 1e4)) return;
-    return { pose: { x, y, z, yaw, speed: Math.min(20, Math.abs(speed)), vy, moveTime, grounded: v[7] === 1, swimming: v[8] === 1, hero: String(v[9]), move: String(v[10]) }, mode: MODES[Number(v[11])] ?? 'off' };
+    return { pose: { x, y, z, yaw, speed: Math.min(20, Math.abs(speed)), vy, moveTime, grounded: v[7] === 1, swimming: v[8] === 1, hero: String(v[9]), move: String(v[10]), ride: String(v[12] ?? ''), pet: String(v[13] ?? '') }, mode: MODES[Number(v[11])] ?? 'off' };
   } catch { return; }
 }
-export const writePose = (p: Pose, mode: Mode) => JSON.stringify([...[p.x, p.y, p.z, p.yaw, p.speed, p.vy, p.moveTime].map((n) => Math.round(n * 100) / 100), +p.grounded, +p.swimming, p.hero, p.move, MODES.indexOf(mode)]);
+export const writePose = (p: Pose, mode: Mode) => JSON.stringify([...[p.x, p.y, p.z, p.yaw, p.speed, p.vy, p.moveTime].map((n) => Math.round(n * 100) / 100), +p.grounded, +p.swimming, p.hero, p.move, MODES.indexOf(mode), p.ride, p.pet]);
 
 /** Another member of the party and the direct connection to them. */
 export class Mate {

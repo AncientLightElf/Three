@@ -26,6 +26,5 @@ export function accountForm(account: Account, onLogout: () => void) {
   return () => {
     const inside = account.name !== undefined;
     $('#account').hidden = !account.available; $('#login').hidden = $('#register').hidden = inside; $('#logout').hidden = !inside;
-    $('#account span').textContent = inside ? `Playing as ${account.name}` : '';
   };
 }

@@ -4,6 +4,7 @@ import type { Soundscape } from '../core/audio';
 import type { Spells } from '../fx/spells';
 import type { Mate, Pose } from '../net/party';
 import { Character, type Motion } from '../player/character';
+import { Companions } from '../world/companions';
 import { Stage, type Cue, type Kit } from './kit';
 import { Trail } from './trail';
 
@@ -22,8 +23,9 @@ class Guest {
   private moveTime = 0;
   private cueAt = 0;
   private stage: Stage;
+  private with: Companions;
 
-  constructor(readonly mate: Mate, private scene: THREE.Scene, private assets: Assets, private kits: Kit[], spells: Spells) { this.stage = new Stage(spells, SILENT, () => {}); }
+  constructor(readonly mate: Mate, private scene: THREE.Scene, private assets: Assets, private kits: Kit[], spells: Spells, floor: (x: number, z: number) => number) { this.stage = new Stage(spells, SILENT, () => {}); this.with = new Companions(scene, assets, floor); }
 
   private async dress(hero: string) {
     const kit = this.kits.find((k) => k.id === hero);
@@ -37,7 +39,7 @@ class Guest {
   }
 
   private undress() { if (!this.body) return; this.scene.remove(this.body.c.root); this.body.c.dispose(); this.body.trail.dispose(); this.body = undefined; }
-  remove() { this.loading = '-'; this.undress(); }
+  remove() { this.loading = '-'; this.undress(); this.with.remove(); }
 
   update(dt: number, eye: THREE.Vector3) {
     const { pose } = this.mate;
@@ -47,6 +49,8 @@ class Guest {
     if (!this.body) return;
     const { c, trail, kit } = this.body, away = eye.distanceTo(this.p), seen = away < DRAWN;
     c.root.visible = seen; c.root.position.copy(this.p); c.root.rotation.y = this.yaw;
+    const owner = { p: this.p, yaw: this.yaw, speed: pose.speed, ride: pose.ride, pet: pose.pet };
+    if (seen) { this.with.update(dt, owner); this.with.carry(c, owner); } else this.with.remove();
     if (!seen) { trail.update(dt, false); return; }
     this.act(pose, away < EFFECTS);
     if (this.mate.speaking) c.face?.talk(0.25);
@@ -61,7 +65,7 @@ class Guest {
     if (!this.placed || this.p.distanceTo(_to) > 12) { this.p.copy(_to); this.yaw = pose.yaw; this.placed = true; } else this.p.lerp(_to, k);
     const d = pose.yaw - this.yaw; this.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k;
     m.jumped = m.grounded && !pose.grounded && pose.vy > 1; m.landed = !m.grounded && pose.grounded;
-    m.speed = pose.speed; m.vy = pose.vy; m.grounded = pose.grounded; m.swimming = pose.swimming;
+    m.speed = pose.ride ? 0 : pose.speed; m.vy = pose.vy; m.grounded = pose.grounded; m.swimming = pose.swimming;
   }
 
   private act(pose: Pose, effects: boolean) {
@@ -72,7 +76,7 @@ class Guest {
     this.move = pose.move; this.moveTime = pose.moveTime;
     if (!c.move || !clip) return;
     const t = c.moveTime, from = this.cueAt;
-    this.cueAt = t; this.stage.yaw = this.yaw; this.stage.feet.copy(this.p);
+    this.cueAt = t; this.stage.yaw = this.yaw; this.stage.feet.copy(c.root.position);
     if (effects) for (const [at, run] of clip.cues) if (t >= from ? at > from && at <= t : at > from || at <= t) run(this.stage);
   }
 }
@@ -80,13 +84,13 @@ class Guest {
 /** Everybody else in the party. */
 export class Guests {
   readonly all = new Map<string, Guest>();
-  constructor(private scene: THREE.Scene, private assets: Assets, private kits: Kit[], private spells: Spells) {}
+  constructor(private scene: THREE.Scene, private assets: Assets, private kits: Kit[], private spells: Spells, private floor: (x: number, z: number) => number) {}
 
   update(dt: number, mates: Mate[], eye: THREE.Vector3) {
     for (const [tab, g] of this.all) if (!mates.includes(g.mate) || !g.mate.connected) { g.remove(); this.all.delete(tab); }
     for (const m of mates) {
       if (!m.connected || !m.pose) continue;
-      if (!this.all.has(m.tab)) this.all.set(m.tab, new Guest(m, this.scene, this.assets, this.kits, this.spells));
+      if (!this.all.has(m.tab)) this.all.set(m.tab, new Guest(m, this.scene, this.assets, this.kits, this.spells, this.floor));
       this.all.get(m.tab)!.update(dt, eye);
     }
   }

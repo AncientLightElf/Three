@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#0f302c" />
+    <meta name="theme-color" content="#0d3b46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Xian Xia" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -16,38 +16,55 @@
   </head>
   <body>
     <canvas id="view" class="fixed inset-0 size-full touch-none outline-none" tabindex="0" aria-label="Xian Xia 3D world"></canvas>
-    <div id="intro" class="fixed inset-0 z-20 flex flex-col justify-between gap-4 overflow-y-auto bg-jade bg-[linear-gradient(to_top,rgb(8_28_26/.94),rgb(8_28_26/.55)_42%,transparent_72%),url(/assets/ui/loading.webp)] bg-cover bg-[position:50%_40%] pt-[calc(var(--t)+1rem)] pr-[calc(var(--r)+1rem)] pb-[calc(var(--b)+.5rem)] pl-[calc(var(--l)+1rem)] transition-[opacity,visibility] duration-700 motion-reduce:transition-none sm:px-14 short:px-10 [&.away]:pointer-events-none [&.away]:invisible [&.away]:opacity-0">
-      <h1 class="text-7xl font-extrabold tracking-tighter text-balance text-white drop-shadow-[0_2px_18px_rgb(8_28_26/.55)] sm:text-8xl short:text-6xl">Xian Xia</h1>
-      <div class="flex flex-col gap-4 short:gap-3">
-        <div class="flex max-w-md flex-col gap-2">
-          <p id="status" class="text-mist/90" role="status">Loading the world…</p>
-          <div id="bar" class="h-1.5 overflow-hidden rounded-full bg-mist/20"><i class="block h-full w-0 rounded-full bg-celadon transition-[width] motion-reduce:transition-none"></i></div>
-        </div>
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="enter" class="btn-main min-h-13 px-7 text-lg" hidden>Enter the world</button>
-          <div id="account" class="flex flex-wrap items-center gap-3" hidden><button type="button" id="login" class="btn">Log in</button><button type="button" id="register" class="btn">Register</button><span class="font-medium"></span><button type="button" id="logout" class="btn">Log out</button></div>
-        </div>
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm short:gap-x-4">
-          <fieldset id="graphics" class="flex items-center gap-3"><legend class="float-left mr-3 text-mist/80">Graphics</legend>
-            <div class="chip flex rounded-xl p-1">
-            <label class="contents"><input type="radio" name="quality" value="low" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Low</span></label>
-            <label class="contents"><input type="radio" name="quality" value="medium" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Medium</span></label>
-            <label class="contents"><input type="radio" name="quality" value="high" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">High</span></label>
-            <label class="contents"><input type="radio" name="quality" value="ultra" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Ultra</span></label>
-            </div>
-          </fieldset>
-          <nav id="downloads" class="flex items-center gap-2" aria-label="Download the game">
-            <span class="mr-1 text-mist/80">Download</span>
-            <a data-os="android" class="btn min-h-10" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/xian-xia.apk">Android</a>
-            <button type="button" data-os="ios" id="ios" class="btn min-h-10">iPhone</button>
-          </nav>
-          <button type="button" id="licences" class="min-h-10 text-mist/70 underline underline-offset-4 hover:text-mist">Licences</button>
-        </div>
+    <div id="intro" class="fixed inset-0 z-30 flex flex-col justify-between gap-4 bg-jade bg-[linear-gradient(to_top,rgb(8_28_36/.94),rgb(8_28_36/.45)_42%,transparent_72%),url(/assets/ui/loading.webp)] bg-cover bg-[position:50%_40%] p-[max(2rem,var(--l))] transition-[opacity,visibility] duration-700 motion-reduce:transition-none [&.away]:pointer-events-none [&.away]:invisible [&.away]:opacity-0">
+      <h1 class="text-7xl font-extrabold tracking-tighter text-white drop-shadow-[0_2px_18px_rgb(8_28_36/.55)] sm:text-8xl short:text-6xl">Xian Xia</h1>
+      <div class="flex flex-col gap-2">
+        <p id="status" role="status">Loading the world…</p>
+        <div id="bar" class="h-1.5 overflow-hidden rounded-full bg-white/20"><i class="block h-full w-0 rounded-full bg-celadon transition-[width] motion-reduce:transition-none"></i></div>
       </div>
     </div>
+    <main id="lobby" class="pointer-events-none fixed inset-0 z-10 hidden [body.lobby_&]:block">
+      <div class="absolute top-(--t) left-(--l) flex flex-col gap-5 short:gap-3">
+        <p id="server" class="flex min-h-11 w-fit items-center gap-2.5 rounded-sm bg-black/45 px-4 text-lg small:min-h-9 small:text-sm"></p>
+        <ul id="heroes" class="pointer-events-auto grid gap-4 short:gap-2" aria-label="Heroes"></ul>
+      </div>
+      <p id="account-name" class="absolute top-(--t) right-[calc(var(--r)+68px)] flex min-h-13 items-center text-lg drop-shadow-[0_1px_3px_rgb(0_0_0/.8)] small:min-h-11 small:text-sm"></p>
+      <p id="hint" class="absolute inset-x-0 bottom-(--b) mx-auto max-w-80 text-center text-sm text-balance text-white/85 drop-shadow-[0_1px_3px_rgb(0_0_0/.9)] narrow:bottom-[calc(var(--b)+140px)] short:max-w-60 short:text-xs"></p>
+      <div class="pointer-events-auto absolute bottom-(--b) left-(--l) flex items-center gap-3 narrow:bottom-[calc(var(--b)+72px)]">
+        <button type="button" id="download-open" class="orb grid size-13 place-items-center rounded-full small:size-11" aria-label="Download the game" title="Download the game"><svg class="icon size-6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg></button>
+        <div id="account" class="flex items-center gap-3" hidden><button type="button" id="login" class="btn">Log in</button><button type="button" id="register" class="btn">Register</button><button type="button" id="logout" class="btn">Log out</button></div>
+      </div>
+      <button id="enter" class="btn-main pointer-events-auto absolute right-[calc(var(--r)+1rem)] bottom-[calc(var(--b)+1.5rem)] min-h-16 min-w-52 text-xl small:bottom-(--b) small:min-h-13 small:min-w-44 small:text-lg narrow:inset-x-(--l) narrow:right-(--r)" hidden><span class="flex items-center justify-between gap-2"><svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l5 6-5 6M12 6l5 6-5 6"/></svg>Start Adventure<svg class="icon size-7 opacity-80" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-5 6 5 6M12 6l-5 6 5 6"/></svg></span></button>
+    </main>
+    <button type="button" id="settings-open" class="orb fixed top-(--t) right-(--r) z-10 grid size-14 place-items-center rounded-full small:size-11 [body.bagged_&]:hidden" aria-label="Settings" title="Settings"><svg class="icon size-7 small:size-6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zM10.3 3h3.4l.5 2.6 1.8 1 2.5-.9 1.7 3-2 1.7v2.1l2 1.7-1.7 3-2.5-.9-1.8 1-.5 2.7h-3.4l-.5-2.7-1.8-1-2.5.9-1.7-3 2-1.7v-2.1l-2-1.7 1.7-3 2.5.9 1.8-1z"/></svg></button>
+    <dialog id="settings" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="settings-title">
+      <h2 id="settings-title" class="text-2xl">Settings</h2>
+      <div class="my-4 grid gap-4">
+          <fieldset id="graphics" class=""><legend class="mb-1.5 text-sm text-mist/80">Graphics</legend>
+            <div class="flex bg-black/30 rounded-md p-1">
+            <label class="contents"><input type="radio" name="quality" value="low" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-md grow px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Low</span></label>
+            <label class="contents"><input type="radio" name="quality" value="medium" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-md grow px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Medium</span></label>
+            <label class="contents"><input type="radio" name="quality" value="high" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-md grow px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">High</span></label>
+            <label class="contents"><input type="radio" name="quality" value="ultra" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-md grow px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Ultra</span></label>
+            </div>
+          </fieldset>
+        <div class="flex items-center justify-between"><span>Sound</span><button type="button" id="sound" class="btn min-w-20" aria-pressed="true">On</button></div>
+        <button type="button" id="licences" class="btn">Licences</button>
+      </div>
+      <form method="dialog"><button class="btn-main w-full">Close</button></form>
+    </dialog>
+    <dialog id="get" class="sheet m-auto w-[min(24rem,92vw)] p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="get-title">
+      <h2 id="get-title" class="text-2xl">Download the game</h2>
+      <nav id="downloads" class="my-4 flex gap-3" aria-label="Download the game">
+            
+            <a data-os="android" class="btn-main grow" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/xian-xia.apk">Android</a>
+            <button type="button" data-os="ios" id="ios" class="btn-main grow">iPhone</button>
+          </nav>
+      <form method="dialog"><button class="btn w-full">Close</button></form>
+    </dialog>
     <dialog id="account-form" class="sheet m-auto max-h-[94dvh] w-[min(30rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="account-title">
       <form class="grid grid-cols-2 gap-x-4 gap-y-3 narrow:grid-cols-1">
-        <h2 id="account-title" class="col-span-full text-2xl font-bold tracking-tight"></h2>
+        <h2 id="account-title" class="col-span-full text-2xl"></h2>
         <label class="grid gap-1 text-sm text-mist/80">Username <input class="field" name="uname" required minlength="3" maxlength="16" pattern="[A-Za-z][A-Za-z0-9_]*" title="Letters, digits and _, starting with a letter" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
         <label class="grid gap-1 text-sm text-mist/80">Password <input class="field" name="password" type="password" required minlength="8" maxlength="100" /></label>
         <label class="new grid gap-1 text-sm text-mist/80">Email (optional) <input class="field" name="email" type="email" maxlength="120" autocomplete="email" /></label>
@@ -57,7 +74,7 @@
       </form>
     </dialog>
     <dialog id="ios-help" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="ios-title">
-      <h2 id="ios-title" class="text-2xl font-bold tracking-tight">Install on iPhone or iPad</h2>
+      <h2 id="ios-title" class="text-2xl">Install on iPhone or iPad</h2>
       <ol class="my-4 grid list-decimal gap-2 pl-5 marker:text-celadon [&_b]:text-celadon">
         <li>Open this page in Safari.</li>
         <li>Tap <b>Share</b>. If you do not see it, tap <b>•••</b> first.</li>
@@ -67,11 +84,11 @@
       <form method="dialog"><button class="btn-main w-full">Got it</button></form>
     </dialog>
     <dialog id="credits" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="credits-title">
-      <h2 id="credits-title" class="text-2xl font-bold tracking-tight">Licences</h2>
-      <p class="my-4">Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, <a class="text-celadon underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</p>
+      <h2 id="credits-title" class="text-2xl">Licences</h2>
+      <p class="my-4">Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, mounts and pets “xiuxian-clay-models” by gaojing-ops (GitHub), “Horse” by MAXDESIGN-3D (Sketchfab), <a class="text-celadon underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</p>
       <form method="dialog"><button class="btn-main w-full">Close</button></form>
     </dialog>
-    <pre id="debug" class="fixed top-2.5 left-2.5 z-10 bg-black/50 px-2.5 py-2 font-mono text-xs" hidden></pre>
+    <pre id="debug" class="pointer-events-none fixed top-2.5 left-2.5 z-10 bg-black/50 px-2.5 py-2 font-mono text-xs" hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

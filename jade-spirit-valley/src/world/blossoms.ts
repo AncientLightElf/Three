@@ -31,12 +31,12 @@ export class Blossoms {
     m.frustumCulled = false; m.layers.set(WATER_LAYER); m.renderOrder = 5; scene.add(m);
   }
 
-  /** picks the blossom at the feet of the player; returns where it stood */
-  gather(time: number, p: THREE.Vector3) {
+  /** picks a blossom near the player; returns where it stood */
+  gather(time: number, p: THREE.Vector3, reach = REACH) {
     let got: THREE.Vector3 | undefined;
     this.spots.forEach((s, i) => {
       if (s.back) { if (time > s.back) { s.back = 0; this.show(i, 1); } return; }
-      if (!got && Math.abs(s.p.y - p.y) < 1.6 && Math.hypot(s.p.x - p.x, s.p.z - p.z) < REACH) { s.back = time + REGROW; this.show(i, 0); got = s.p; }
+      if (!got && Math.abs(s.p.y - p.y) < Math.max(1.6, reach * 0.6) && Math.hypot(s.p.x - p.x, s.p.z - p.z) < reach) { s.back = time + REGROW; this.show(i, 0); got = s.p; }
     });
     return got;
   }

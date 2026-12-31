@@ -8,7 +8,7 @@ const thrust: Cue[] = [0, 1, 2].map((i) => [0.30 + i * 0.05, (s) => s.mark('ring
 
 /** Staff of the Qingyun sect: jade light, blossoms and the array of eight trigrams. */
 export const elf: Kit = {
-  id: 'elf',
+  id: 'elf', name: 'Elf', gender: 'female',
   color: JADE,
   ribbons: [{ bone: 'bone_Staff', from: [0, 0.06, 0], to: [0, 0.4, 0] }, { bone: 'bone_Staff', from: [0, -1.01, 0], to: [0, -1.35, 0] }],
   combo: [

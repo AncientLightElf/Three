@@ -7,6 +7,8 @@ export class OrbitCamera {
   yaw = 0;
   pitch = -0.12;
   dist = 4.6;
+  /** steps back for a mount */
+  extra = 0;
   private cur = 4.6;
   private focus = new THREE.Vector3();
   private shock = 0;
@@ -28,7 +30,7 @@ export class OrbitCamera {
     const cp = Math.cos(this.pitch);
     _d.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp);
     _o.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(0.32 * Math.min(1, this.dist / 4)).add(this.focus);
-    const free = Math.max(0.6, this.c.sight(_o, _d, this.dist + 0.3) - 0.3);
+    const free = Math.max(0.6, this.c.sight(_o, _d, this.dist + this.extra + 0.3) - 0.3);
     this.cur = free < this.cur ? free : this.cur + (free - this.cur) * (1 - Math.exp(-dt * 4));
     const p = this.cam.position.copy(_o).addScaledVector(_d, this.cur), w = this.c.water(p), g = this.c.ground(p);
     p.y = Math.max(p.y, g + 0.25, w > -99 ? w + 0.28 : -1e9);

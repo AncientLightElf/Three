@@ -1,9 +1,10 @@
+import type { Saved } from '../game/journey';
 import type { Meeting } from '../net/party';
 
 /** what is kept for a player between visits */
-export interface State { x: number; y: number; z: number; yaw: number; hero: string; items: Record<string, number>; /** place → unlocked */ maps: Record<string, boolean> }
+export interface State { x: number; y: number; z: number; yaw: number; hero: string; items: Record<string, number>; journey?: Saved; /** place → unlocked */ maps: Record<string, boolean> }
 /** kept on the device, one set per player */
-export type Own = Pick<State, 'hero' | 'items'>;
+export type Own = Pick<State, 'hero' | 'items' | 'journey'>;
 export interface Stats { title: string; lv: number; exp: number; gold: number; point: number }
 export interface Profile { stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; unlocked: string[]; equip: string[] }
 interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State }
@@ -41,7 +42,7 @@ export class Account {
   /** progress of the last visit when the server could not be reached */
   get unsent() { return this.kept?.unsent; }
 
-  /** hero and bag of the player who is logged in */
+  /** hero, bag and journey of the player who is logged in */
   get own(): Own | undefined { try { return (JSON.parse(localStorage.getItem(this.shelf) ?? 'null') as Own | null) ?? undefined; } catch { return; } }
   private get shelf() { return `own ${this.name?.toLowerCase()}`; }
 
@@ -75,7 +76,7 @@ export class Account {
   async save(state: State) {
     const body = JSON.stringify(state);
     if (!this.kept || body === this.sent) return;
-    try { localStorage.setItem(this.shelf, JSON.stringify({ hero: state.hero, items: state.items } satisfies Own)); } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(this.shelf, JSON.stringify({ hero: state.hero, items: state.items, journey: state.journey } satisfies Own)); } catch { /* storage full or blocked */ }
     this.keep({ ...this.kept, unsent: state });
     if (!this.available) return;
     try {

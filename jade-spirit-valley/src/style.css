@@ -2,10 +2,10 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-  --color-jade: #0f302c;
-  --color-pine: #1b4640;
-  --color-celadon: #bdebd5;
-  --color-mist: #eef7f2;
+  --color-jade: #0d3b46;
+  --color-pine: #1d6470;
+  --color-celadon: #9be8dc;
+  --color-mist: #f4fbfa;
   --color-cinnabar: #dd4b34;
   --color-gold: #ffce5c;
   --animate-place: place 4.2s ease;
@@ -16,11 +16,15 @@
 @custom-variant short (@media (max-height: 480px));
 @custom-variant small { @media (max-width: 700px), (max-height: 480px) { @slot; } }
 @custom-variant narrow (@media (max-width: 560px));
-@custom-variant idle (body:not(.playing) &);
+/* `idle`: hidden behind the bag too; `off`: only outside the game */
+@custom-variant idle (body:is(:not(.playing), .bagged) &);
+@custom-variant off (body:not(.playing) &);
+@custom-variant ingame (body.playing:not(.bagged) &);
 @custom-variant touch (body.touch &);
 
 @layer base {
-  :root { --t: max(12px, env(safe-area-inset-top)); --r: max(16px, env(safe-area-inset-right)); --b: max(18px, env(safe-area-inset-bottom)); --l: max(16px, env(safe-area-inset-left)); }
+  :root { --t: max(12px, env(safe-area-inset-top)); --r: max(16px, env(safe-area-inset-right)); --b: max(18px, env(safe-area-inset-bottom)); --l: max(16px, env(safe-area-inset-left)); --lift: 0px; }
+  @media (max-width: 560px) { :root { --lift: 60px; } } /* the quick items take the whole width there */
   html, body { @apply h-full overflow-hidden bg-jade font-sans text-mist; }
   button, a, canvas, label { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), summary, [type='radio'] + span { @apply cursor-pointer; }
@@ -28,11 +32,18 @@
 }
 
 @utility icon { @apply fill-none stroke-current stroke-2; stroke-linecap: round; stroke-linejoin: round; }
-@utility btn { @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-jade/70 px-4 font-medium text-mist ring-1 ring-mist/25 transition-colors ring-inset hover:bg-pine active:bg-pine; }
-@utility btn-main { @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-celadon px-5 font-semibold text-jade transition-colors hover:bg-mist active:bg-mist disabled:opacity-40; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center rounded-md bg-black/25 px-4 text-mist ring-1 ring-[#7fd0dc]/70 transition-colors ring-inset hover:bg-white/15 active:bg-white/15; }
+@utility btn-main { @apply inline-flex min-h-11 items-center justify-center rounded-md bg-linear-to-b from-[#66b6de] to-[#2f78b8] px-5 text-white ring-2 ring-[#b4e2f5]/80 ring-inset hover:brightness-110 active:brightness-90 disabled:opacity-40; text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+@utility btn-on { @apply bg-linear-to-b from-[#66b6de] to-[#2f78b8] text-white ring-[#b4e2f5]; }
+/* round buttons, as they sit on the picture */
+@utility orb { @apply pointer-events-auto bg-[#2a7675] text-white ring-2 ring-[#cfe9e4]/80 hover:bg-[#35908e] active:brightness-125; }
 /* no backdrop blur over the running game: it costs phones a full-screen pass every frame */
-@utility chip { @apply bg-jade/75 text-mist ring-1 ring-mist/20 ring-inset; }
-@utility sheet { @apply rounded-3xl bg-jade text-mist shadow-2xl shadow-black/50 ring-1 ring-mist/15 ring-inset; }
+@utility chip { @apply bg-black/50 text-mist; }
+@utility sheet { @apply rounded-xl bg-linear-to-br from-[#2b7f80] to-[#1c4f6c] text-mist shadow-2xl shadow-black/50 ring-2 ring-[#8fd3d8]/50 ring-inset; }
+/* the same four parts beside each other on a wide screen and below each other on a tall one */
+@utility bag-grid { display: grid; grid-template: 'head head head' auto 'slots wear stage' minmax(0, 1fr) 'slots card card' auto / minmax(0, 1.25fr) auto minmax(0, 1fr);
+  header { grid-area: head; }
+  @media (max-width: 560px) { grid-template: 'head head' auto 'wear stage' auto 'stats stats' auto 'card card' auto 'slots slots' minmax(0, 1fr) / auto minmax(0, 1fr); } }
 @utility veil { @apply fixed inset-0 z-10 bg-black/55; }
-@utility field { @apply min-h-11 w-full min-w-0 rounded-xl bg-black/25 px-3 text-base text-mist ring-1 ring-mist/25 scheme-dark ring-inset focus:ring-2 focus:ring-celadon focus:outline-none; }
-@utility pad { @apply pointer-events-auto absolute grid size-11 touch-none place-items-center rounded-full bg-jade/60 text-mist ring-2 ring-mist/30 transition-transform ring-inset active:scale-90 motion-reduce:transition-none; }
+@utility field { @apply min-h-11 w-full min-w-0 rounded-md bg-black/25 px-3 text-base text-mist ring-1 ring-mist/25 scheme-dark ring-inset focus:ring-2 focus:ring-celadon focus:outline-none; }
+@utility pad { @apply pointer-events-auto absolute grid size-11 touch-none place-items-center rounded-full bg-[#23303a]/65 text-white/90 ring-2 ring-white/20 transition-transform ring-inset active:scale-90 motion-reduce:transition-none; }

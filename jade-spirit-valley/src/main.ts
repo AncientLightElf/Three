@@ -11,6 +11,7 @@ import { Player } from './player/player';
 import { Voice } from './player/voice';
 import { Spells } from './fx/spells';
 import { Inventory, loot, ITEMS, type Item } from './game/inventory';
+import { Journey, PETS, QUESTS, RIDES, type Deed } from './game/journey';
 import { Actor } from './heroes/actor';
 import { elf } from './heroes/elf';
 import { Guests } from './heroes/guest';
@@ -19,7 +20,10 @@ import { Stage, type Kit } from './heroes/kit';
 import { Party } from './net/party';
 import { PartyPanel } from './ui/party';
 import { accountForm } from './ui/account';
+import { Menu } from './ui/menu';
 import { Bag } from './ui/bag';
+import { Hotbar } from './ui/hotbar';
+import { Lobby } from './ui/lobby';
 import { Blossoms } from './world/blossoms';
 import { G, installGlobals } from './shaders/globals';
 import { Hud } from './ui/hud';
@@ -35,6 +39,8 @@ import { LampPool } from './world/lights';
 import { Qingyun, raisePeak } from './world/qingyun';
 import { Forest } from './world/scatter';
 import { DayCycle } from './world/sky';
+import { Companions } from './world/companions';
+import { Studio } from './world/studio';
 import { stones } from './world/stones';
 import { loadSurfaces } from './world/surfaces';
 import { Terrain } from './world/terrain';
@@ -48,12 +54,13 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
 const only = isIOS ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : '';
-if (isInstalled || isApp) $('#downloads').remove();
+if (isInstalled || isApp) { $('#download-open').remove(); $('#get').remove(); }
 else {
   if (only) document.querySelectorAll(`#downloads [data-os]:not([data-os=${only}])`).forEach((a) => a.remove());
   document.querySelector<HTMLElement>('#ios')?.addEventListener('click', () => $<HTMLDialogElement>('#ios-help').showModal());
 }
 
+document.querySelector<HTMLElement>('#download-open')?.addEventListener('click', () => $<HTMLDialogElement>('#get').showModal());
 $('#licences').onclick = () => $<HTMLDialogElement>('#credits').showModal();
 
 async function boot() {
@@ -95,30 +102,72 @@ async function boot() {
     scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enableAll(); });
 
     const input = new Input(canvas), player = new Player(colliders, hf.half - 18), orbit = new OrbitCamera(camera, colliders), hud = new Hud(hf);
-    const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), bag = new Bag(items), stage = new Stage(spells, sound, (k) => orbit.shake(k));
+    const floor = (x: number, z: number) => hf.height(x, z);
+    const spells = new Spells(scene, pipe, q.tier !== 'low'), blossoms = new Blossoms(scene, hf, marks.blocked), items = new Inventory(), journey = new Journey(), menu = new Menu(journey, items), friends = new Companions(scene, assets, floor), bag = new Bag(items), hotbar = new Hotbar(items), lobby = new Lobby(KITS, account), studio = await Studio.build(assets, KITS), stage = new Stage(spells, sound, (k) => orbit.shake(k));
     voice = await Voice.load(assets.heroBase(elf.id), sound);
     const actors = KITS.map((k, i) => new Actor(k, heroes[i], player, stage, scene, peak.sage, k.talk && voice));
     let hero = params.get('char') === 'inosuke' ? 1 : 0, rate = 1, armed = true, warned = 0;
-    const show = () => { heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); const { kit } = actors[hero]; input.menu([...kit.emotes.map((e, i): [string, Act] => [e.label, i]), ...(kit.talk ? [['Talk', 'chat'] as [string, Act]] : [])]); };
+    const show = (greet = false) => { studio.show(hero, greet); lobby.draw(hero, journey.stats.lv); heroes.forEach((h, i) => (i === hero ? scene.add(h.root) : scene.remove(h.root))); const { kit } = actors[hero]; input.menu([...kit.emotes.map((e, i): [string, Act] => [e.label, i]), ...(kit.talk ? [['Talk', 'chat'] as [string, Act]] : [])]); };
     show();
     day.hours = Number(params.get('t') ?? 9.2);
     const fast = () => (rate = rate === 1 ? 40 : 1);
     input.onFast = hud.onFast = fast;
-    input.onAct = (a) => { const me = actors[hero]; if (a === 'hit') me.attack(); else if (a === 'art') me.art(); else if (a === 'chat') me.chat(day.hours); else me.express(a); };
-    hud.onZone = (n) => actors[hero].enter(n);
+    input.onAct = (a) => { const me = actors[hero]; if (a === 'hit') { me.attack(); did('strike'); } else if (a === 'art') { me.art(); did('art'); } else if (a === 'chat') me.chat(day.hours); else me.express(a); };
+    hud.onZone = (n) => { actors[hero].enter(n); did(`visit ${n}`); };
+    let riding: '' | 'ground' | 'air' = '', wet = false, pet = true, rode = 0, beat = 0;
+    const mount = (how: 'ground' | 'air') => {
+      riding = riding === how ? '' : how; rode = 0; sound.chime(!!riding); input.press('t-mount', riding === 'ground'); input.press('t-fly', riding === 'air');
+      spells.mark('bloom', player.p.clone().setY(player.p.y + 0.1), { size: 1.8, life: 0.7, color: [0.4, 1, 0.8] });
+    };
+    /** the mount under the hero; on the ground the water mount takes over where it gets deep */
+    const ride = () => { const { x, y, z } = player.p, top = hf.water(x, z); wet = top > y && top - hf.height(x, z) > (wet ? 0.9 : 1.35); return riding && journey.ride(riding === 'air' ? 'air' : wet ? 'water' : 'land'); };
+    input.onMount = () => mount('ground'); input.onFly = () => mount('air');
+    input.onPet = () => { pet = !pet; input.press('t-pet', pet); hud.say(`${PETS[journey.pet].name} is ${pet ? 'with you' : 'resting'}`); };
+    const owner = { p: player.p, yaw: 0, speed: 0, ride: '' as string, pet: '' as string };
+    /** hoofbeats on land, a bow wave in the water */
+    const trot = (dt: number) => {
+      if (riding !== 'ground' || (beat += player.travel * dt) < 2.4) return;
+      beat = 0; stage.yaw = player.yaw; stage.feet.copy(player.p);
+      if (wet) { stage.mark('ripple', [0, player.depth + 0.03, 0.4], { size: 2.6, life: 1.5, color: [0.28, 0.36, 0.38] }); stage.burst('drop', [0, player.depth, 0.9], { n: 9, size: 0.04, life: 0.6, color: [0.8, 0.9, 0.95], speed: 2.8, up: 1.1, gravity: -9, spread: 0.5 }); }
+      else if (player.p.y - hf.height(player.p.x, player.p.z) < 0.5) { sound.knock(0, 0.22); stage.burst('dust', [0, 0.1, -0.5], { n: 3, size: 0.35, life: 0.7, color: [0.62, 0.57, 0.46], speed: 1.2, up: 0.4 }); }
+    };
+    input.press('t-pet', true);
+    const did = (deed: Deed, n?: number) => { for (const q of journey.did(deed, n)) { sound.chime(); hud.say(`Quest complete: ${q.name}`); } };
+    const refresh = () => {
+      const { stats } = journey;
+      hud.player(account.name, stats, journey.progress, QUESTS.filter((q) => journey.ready(q)).length); bag.show({ equip: account.profile?.equip ?? [], stats }); menu.draw(); lobby.draw(hero, stats.lv); studio.pet = journey.pet;
+    };
+    journey.onChange = refresh; refresh();
+    journey.onLevel = (lv) => { hud.say(`Level ${lv}`); spells.mark('pillar', player.p.clone(), { size: 5, life: 1.6, color: [1, 0.8, 0.35] }); };
+    menu.onClaim = (q) => { if (q.item) items.add(...q.item); sound.chime(); };
+    menu.onBuy = () => sound.chime();
+    menu.onGuide = (n) => hud.guideTo(n);
+    menu.places = () => { const all = Object.values(hud.places); return [all.filter(Boolean).length, all.length]; };
+    input.onMenu = (v) => menu.toggle(v);
+    for (const v of ['quest', 'shop', 'info'] as const) $(`#${v}-open`).onclick = () => { if (input.enabled) menu.toggle(v); };
     hud.dots = blossoms.spots;
     const pause = (open: boolean) => { input.enabled = !open; if (open) document.exitPointerLock?.(); else input.lock(); };
     const party = new Party({
       ask: (r) => account.meet(r), ice: () => account.ice, facing: () => orbit.yaw, sound,
-      pose: () => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, speed: player.motion.speed, vy: player.motion.vy, grounded: player.motion.grounded, swimming: player.motion.swimming, hero: KITS[hero].id, move: heroes[hero].move ?? '', moveTime: heroes[hero].moveTime }),
-    }), guests = new Guests(scene, assets, KITS, spells), company = new PartyPanel(party, account, () => player.p);
+      pose: () => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, speed: player.travel, vy: player.motion.vy, grounded: player.motion.grounded, swimming: player.motion.swimming, hero: KITS[hero].id, move: heroes[hero].move ?? '', moveTime: heroes[hero].moveTime, ride: owner.ride, pet: owner.pet }),
+    }), guests = new Guests(scene, assets, KITS, spells, floor), company = new PartyPanel(party, account, () => player.p);
     party.onNotice = (text) => hud.say(text);
-    hud.onMap = bag.onToggle = company.onToggle = pause;
+    hud.onMap = menu.onToggle = bag.onToggle = company.onToggle = pause;
     input.onParty = () => company.toggle();
     input.onVoice = () => void company.toggleVoice();
     input.onMap = () => hud.toggleMap();
-    input.onBag = () => bag.toggle();
-    input.onMute = () => hud.say(sound.toggle() ? 'Sound off' : 'Sound on');
+    input.onBag = hotbar.onBag = () => bag.toggle();
+    bag.onChange = () => { hotbar.draw(); menu.draw(); };
+    hotbar.onPick = (i) => { if (bag.open) bag.pick(i); else if (input.enabled) bag.use(i); };
+    const choose = (i: number) => { hero = i; show(true); };
+    lobby.onPick = choose; hotbar.onSwap = bag.onWardrobe = () => choose(1 - hero);
+    const settings = $<HTMLDialogElement>('#settings'), sounds = $('#sound');
+    $('#settings-open').onclick = () => { settings.showModal(); if (!lobby.open) pause(true); };
+    settings.onclose = () => { if (!lobby.open) pause(false); };
+    sounds.onclick = () => { const off = sound.toggle(); sounds.textContent = off ? 'Off' : 'On'; sounds.setAttribute('aria-pressed', String(!off)); };
+    let grip: number | undefined; // drag the hero around
+    for (const e of [canvas, bag.stage]) { e.addEventListener('pointerdown', (p) => { if (lobby.open || bag.open) { grip = p.clientX; e.setPointerCapture(p.pointerId); } }); e.addEventListener('pointermove', (p) => { if (grip !== undefined) { studio.turn += (p.clientX - grip) * 0.012; grip = p.clientX; } }); for (const n of ['pointerup', 'pointercancel']) e.addEventListener(n, () => (grip = undefined)); }
+    input.onMute = () => { sounds.click(); hud.say(sound.muted ? 'Sound off' : 'Sound on'); };
     const spawn = hf.layout.spawn, start = () => { player.place(spawn[0], spawn[1], hf.layout.spawnYaw + Math.PI); orbit.yaw = hf.layout.spawnYaw; orbit.snap(player.eye); };
     start();
 
@@ -126,7 +175,7 @@ async function boot() {
     const buff = (item: Item, name: string, left: number, haste: number, spring: number) => { const old = buffs.findIndex((b) => b.name === name); if (old >= 0) buffs.splice(old, 1); buffs.push({ item, name, left, haste, spring }); };
     const use: Record<Item, () => void> = {
       blossom: () => buff('blossom', 'Swift', 20, 1.3, 1), pill: () => buff('pill', 'Swift', 45, 1.6, 1), feather: () => buff('feather', 'Feather', 60, 1, Math.SQRT2),
-      firework: () => { stage.yaw = orbit.yaw + Math.PI; fireworks(stage); }, scroll: () => void hud.flash(() => { start(); armed = true; hud.say('Sky Lake'); }),
+      firework: () => { stage.yaw = orbit.yaw + Math.PI; fireworks(stage); did('firework'); }, scroll: () => void hud.flash(() => { start(); armed = true; hud.say('Sky Lake'); }),
     };
     bag.onUse = (i) => { stage.yaw = player.yaw; stage.feet.copy(player.p); sound.chime(); const color = tint(ITEMS[i].color); stage.mark('pillar', [0, 0, 0], { size: 4, life: 1, color }); stage.mark('bloom', [0, 0, 0], { size: 1.8, life: 1.2, color }); use[i](); };
     const carry = (dt: number) => {
@@ -136,9 +185,9 @@ async function boot() {
         else if (Math.random() < dt * 9) stage.burst('glow', [0, 0.5, 0], { n: 1, size: 0.05, life: 1, color: tint(ITEMS[b.item].color), speed: 0.3, up: 2, spread: 0.45, gravity: 0.5 });
       }
       player.haste = buffs.reduce((k, b) => k * b.haste, 1); player.spring = buffs.reduce((k, b) => k * b.spring, 1); hud.buffs(buffs);
-      const got = blossoms.gather(time, player.p);
+      const got = blossoms.gather(time, player.p, pet ? PETS[journey.pet].reach : undefined);
       if (!got) return;
-      const item = loot(Math.random()); items.add(item); sound.chime(); hud.say(`+1 ${ITEMS[item].name}`);
+      const item = loot(Math.random()); items.add(item); journey.learn(5); sound.chime(); hud.say(`+1 ${ITEMS[item].name}`); did('gather');
       spells.burst('petal', got.clone().setY(got.y + 0.5), { n: 14, size: 0.06, life: 1.5, color: PINK, speed: 1.8, up: 1.2, gravity: -0.8 }); spells.mark('flash', got.clone().setY(got.y + 0.55), { size: 0.8, life: 0.4, color: PINK });
     };
 
@@ -165,17 +214,23 @@ async function boot() {
       time += dt;
       G.uTime.value = time;
       input.update();
-      if (input.takeSwap()) { hero = 1 - hero; show(); }
+      if (input.takeSwap()) choose(1 - hero);
+owner.ride = ride(); player.mount = owner.ride ? RIDES[owner.ride as keyof typeof RIDES] : undefined;
       player.update(dt, input, orbit.yaw);
+      if (riding && (rode += player.travel * dt) > 10) { did('ride', rode); rode = 0; }
       for (const a of actors) a.update(dt, Math.hypot(input.move.x, input.move.y) > 0.1, orbit.yaw, day.hours);
       carry(dt);
       spells.update(dt);
       player.apply(heroes[hero]);
+      owner.yaw = player.yaw; owner.speed = player.travel; owner.pet = pet ? journey.pet : ''; friends.update(dt, owner);
+      friends.carry(heroes[hero], owner); trot(dt);
+      const saddle = owner.ride ? Math.max(0, heroes[hero].root.position.y - player.p.y) : 0, ease = 1 - Math.exp(-dt * 6);
+      player.saddle += (saddle - player.saddle) * ease; orbit.extra += ((owner.ride ? 1.6 : 0) - orbit.extra) * ease;
       heroes[hero].update(dt, player.motion);
       guests.update(dt, party.mates, player.p); hud.mates = [...guests.all.values()];
       if (input.enabled) checkPortals();
       if (player.atBorder && time > warned) { warned = time + 12; hud.say('This road leads on to the next region of the continent'); actors[hero].border(); }
-      if (!free) orbit.update(dt, input, player.eye, player.motion.speed);
+      if (!free) orbit.update(dt, input, player.eye, player.travel);
     };
     const world = (dt: number) => {
       const c = camera.position;
@@ -191,21 +246,27 @@ async function boot() {
       company.label(guests, camera);
       hud.update(player.p.x, player.p.z, player.yaw, orbit.yaw, day.label, day.hours, rate > 1);
     };
+    /** the world, or the stage behind the lobby and the bag */
+    const draw = (dt: number) => {
+      const spot = lobby.open ? undefined : bag.open && bag.stage.getBoundingClientRect();
+      if (spot === false) { world(dt); pipe.render(scene, camera); return; }
+      studio.update(dt, innerWidth, innerHeight, spot); pipe.exposure = 1; pipe.render(studio.scene, studio.camera);
+    };
     const caveK = (p: THREE.Vector3) => { const k = G.uCave.value; return 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z), k.w * 0.5, k.w); };
 
-    let free = false, last = 0, acc = 0, frames = 0;
+    const rateText = document.createElement('span'); rateText.id = 'fps'; rateText.className = 'pointer-events-none fixed right-(--r) bottom-[calc(var(--lift)+2px)] text-xs tabular-nums drop-shadow-[0_1px_2px_rgb(0_0_0/.9)] idle:invisible'; document.body.append(rateText);
+    let entered = false, free = false, last = 0, acc = 0, frames = 0;
     const resolution = isTouch ? new DynamicResolution(Math.min(1, 0.75 / q.pixelRatio), 32, 50) : new DynamicResolution(0.55, 42, 57);
     const adapt = (fps: number) => { if (resolution.update(fps)) { pipe.scale = resolution.scale; resize(); } };
     const debug = $('#debug'); debug.hidden = !params.has('debug');
     const frame = (now: number) => {
       const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now;
-      for (let left = dt; left > 1e-5; left -= 1 / 30) step(Math.min(left, 1 / 30));
-      world(dt);
+      if (entered) for (let left = dt; left > 1e-5; left -= 1 / 30) step(Math.min(left, 1 / 30));
       if (input.enabled) account.tick(dt, snapshot);
       renderer.info.autoReset = false; renderer.info.reset();
-      pipe.render(scene, camera);
+      draw(dt);
       acc += Math.min(1, real); frames++;
-      if (acc > 0.5) { if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}  ${canvas.width}x${canvas.height}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} trees`; acc = frames = 0; }
+      if (acc > 0.5) { rateText.textContent = `FPS ${Math.round(frames / acc)}`; if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}  ${canvas.width}x${canvas.height}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} trees`; acc = frames = 0; }
     };
     /** Look at every place once behind the loading screen, so that shaders, textures and meshes are ready before the player gets there. */
     const warmUp = async () => {
@@ -218,20 +279,24 @@ async function boot() {
         world(0); pipe.render(scene, camera);
         await new Promise((r) => setTimeout(r));
       }
-      free = false; camera.fov = fov; start(); step(1 / 60); resize(); world(0); pipe.render(scene, camera);
+      for (const spot of [undefined, new DOMRect(0, 0, 64, 36)]) for (const i of KITS.keys()) { studio.show(i); studio.update(0, 64, 36, spot); pipe.render(studio.scene, studio.camera); await new Promise((r) => setTimeout(r)); }
+      studio.show(hero); free = false; camera.fov = fov; start(); step(1 / 60); resize(); world(0); pipe.render(scene, camera);
     };
-    spells.prime();
+    spells.prime(); friends.update(0, { ...owner, ride: journey.ride('land'), pet: journey.pet }); await Promise.all([assets.model(`companions/${journey.ride('land')}`), assets.model(`companions/${journey.pet}`)]);
     if (!params.has('test') || params.has('warm')) await warmUp();
-    const snapshot = (): State => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, hero: KITS[hero].id, items: items.all, maps: hud.places });
+    const snapshot = (): State => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, hero: KITS[hero].id, items: items.all, journey: journey.all, maps: hud.places });
     /** continue where the account left off */
     const restore = (place: boolean) => {
       const { profile: was, unsent } = account, at = was ? was.at : unsent, { own } = account, h = KITS.findIndex((k) => k.id === own?.hero), edge = hf.half - 20;
-      if (own) items.restore(own.items);
-      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.show(was); hud.player(account.name, was?.stats);
+      if (own) { items.restore(own.items); journey.restore(own.journey); }
+      journey.account(was?.stats);
+      was?.unlocked.forEach((n) => hud.unlocked.add(n)); 
       if (place && h >= 0) { hero = h; show(); }
       if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };
-    const describe = accountForm(account, () => { void account.save(snapshot()); items.restore(); hud.unlocked.clear(); start(); party.leave(); account.signOut(); });
+    const home = () => { void account.save(snapshot()); input.enabled = false; document.exitPointerLock?.(); lobby.show(true); };
+    hud.onHome = home;
+    const describe = accountForm(account, () => { void account.save(snapshot()); items.restore(); journey.restore(); hud.unlocked.clear(); start(); party.leave(); account.signOut(); });
     status.textContent = 'Opening your account…';
     await Promise.race([opened, new Promise((r) => setTimeout(r, 12000))]);
     restore(true); describe(); company.draw();
@@ -239,8 +304,8 @@ async function boot() {
     addEventListener('visibilitychange', () => { if (document.hidden && document.body.classList.contains('playing')) void account.save(snapshot()); });
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
-      intro.classList.add('away'); document.body.classList.add('playing'); input.enabled = true;
+      Object.assign(window, { game: { journey, menu, mount, friends, studio, pipe, lobby, hotbar, home, party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { renderer.info.reset(); draw(dt); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      intro.classList.add('away'); lobby.show(false); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
       return;
@@ -250,11 +315,16 @@ async function boot() {
     setTimeout(loadSurvived, 20000);
 
     intro.classList.remove('loading');
-    status.textContent = isTouch ? 'Drag on the left to walk, on the right to look around.' : 'Click to capture the mouse, Esc to release it.';
-    if (lowered) status.textContent = 'Graphics were set to Low because the device ran out of memory. ' + status.textContent;
-    enter.hidden = false; enter.focus();
+    const hint = $('#hint');
+    hint.textContent = isTouch ? 'Drag on the left to walk, on the right to look around.' : 'Click to capture the mouse, Esc to release it.';
+    if (lowered) hint.textContent = `Graphics were set to Low because the device ran out of memory. ${hint.textContent}`;
+    intro.classList.add('away'); lobby.show(true); enter.hidden = false; enter.focus();
     void keepOffline().catch(() => undefined);
-    enter.onclick = () => { intro.classList.add('away'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => actors[hero].greet(day.hours)); };
+    lobby.onStart = () => {
+      lobby.show(false); input.enabled = true; canvas.focus(); input.lock(); sound.start();
+      if (!entered) void voice?.start().then(() => actors[hero].greet(day.hours));
+      entered = true;
+    };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);

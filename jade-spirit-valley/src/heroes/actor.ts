@@ -91,20 +91,20 @@ export class Actor {
     const { c, p, kit, stage } = this, m = p.motion, move = c.move;
     this.clock += dt;
     if (!this.active) { this.reset(); if (move) c.stop(); this.trail.update(dt, false); return; }
-    stage.yaw = p.yaw; stage.feet.copy(p.p);
+    stage.yaw = p.yaw; stage.feet.copy(p.mount ? c.root.position : p.p);
     // anything but a strike yields to walking; everything yields to the air and the water
-    if (move && (!m.grounded || m.swimming || (moving && this.combo < 0))) { c.stop(); this.reset(); }
+    if (move && (!m.grounded || m.swimming || (moving && this.combo < 0 && !p.mount))) { c.stop(); this.reset(); }
     p.pace = this.combo >= 0 ? 0.16 : 1;
     if (this.combo >= 0) {
       const s = kit.combo[this.combo], t = c.moveTime, [a, b, v] = s.push, last = this.combo === kit.combo.length - 1;
-      if (t > a && t < b) { p.v.x = Math.sin(p.yaw) * v; p.v.z = Math.cos(p.yaw) * v; }
+      if (t > a && t < b && !p.mount) { p.v.x = Math.sin(p.yaw) * v; p.v.z = Math.cos(p.yaw) * v; }
       if (this.queued && t > s.next) { if (!last) this.strike(this.combo + 1); else this.queued = false; }
       else if (!c.move) { this.reset(); if (last && kit.talk) this.speak(kit.talk.win, 'happy', 'smile'); }
     } else if (this.emote) {
       const { e, said } = this.emote;
       if (!c.move) this.emote = undefined;
       else {
-        let d = facing - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * (1 - Math.exp(-dt * 7));
+        let d = facing - p.yaw; d = p.mount ? 0 : Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * (1 - Math.exp(-dt * 7));
         c.face?.set(e.eyes, e.mouth, 0.3);
         if (!said && e.lines && c.moveTime > (e.at ?? 0)) { this.emote.said = true; const l = this.voice?.say(e.lines, true); if (l) c.face?.talk(l.len); }
       }
@@ -119,7 +119,7 @@ export class Actor {
     this.swam = m.swimming;
     const h = Math.floor(hours);
     if (h !== this.hour) { if (this.hour >= 0 && (h === 6 || h === 17 || h === 20)) this.once(daytime(hours), 60, 'soft', 'smile'); this.hour = h; }
-    this.calm = moving || c.move || m.swimming ? 0 : this.calm + dt;
+    this.calm = moving || p.mount || c.move || m.swimming ? 0 : this.calm + dt;
     if (kit.talk && this.calm > this.fidget) { this.calm = 0; this.fidget = 18 + Math.random() * 16; if (Math.random() < 0.4) this.express(pick([1, 3, 4])); else this.speak(kit.talk.idle, pick<Eyes>(['soft', 'happy']), 'smile'); }
   }
 

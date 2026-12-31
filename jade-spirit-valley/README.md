@@ -24,12 +24,19 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | Klik kiri / J | tombol pedang besar | serang, tekan berulang untuk 4 jurus beruntun |
 | Klik kanan / F | tombol yin-yang | jurus panjang: Spirit Art (elf), Wild Rampage (Inosuke) |
 | 1–6 | menu wajah | emote sesuai hero; Dance berhenti kalau ditekan lagi |
-| B / I | ikon backpack | inventory |
+| B / I | ikon backpack | bag: item, equipment, status, dan preview hero |
+| (klik saat kursor bebas) | slot bulat di bawah | pakai item langsung |
+| (klik saat kursor bebas) | ikon rumah / gear | kembali ke lobby / pengaturan |
 | E | menu wajah | ngobrol sesuai waktu dan tempat |
 | P | tombol orang | party |
 | V | tombol mic | mikrofon party hidup/mati |
 | C | tombol ganti | ganti karakter (elf / Inosuke) |
 | Scroll | – | jarak kamera |
+| Shift | tombol lari (sekali tekan tetap lari) | lari |
+| R | ikon kuda | naik/turun mount; di air dalam otomatis berganti ke mount air |
+| X | ikon sayap | mount terbang; Jump = naik lebih tinggi |
+| G | ikon tapak | panggil/istirahatkan pet |
+| Q / O / K | ikon di bawah nama | quest / shop / info |
 | M | tap minimap | peta dunia; tap peta untuk memasang penanda arah, tap lagi untuk menghapus |
 | T | tap jam | percepat waktu |
 | N | – | suara hidup / mati |
@@ -64,10 +71,10 @@ src/
   heroes/            satu file per hero: elf.ts, inosuke.ts (jurus, emote, efek, dialog); kit.ts (tipe),
                      actor.ts (menjalankan kit), trail.ts (jejak senjata)
   fx/                spells.ts: semua efek dalam 2 draw call
-  game/              inventory
+  game/              inventory, journey (quest, EXP, gold, mount, pet)
   player/            character (animasi), player (fisika), camera, face, voice
   style.css          Tailwind CSS 4: warna, varian, dan komponen UI bersama
-  ui/                minimap, kompas, peta, jam, menu portal, tas
+  ui/                lobby, HUD (minimap, ring status, hotbar), peta, menu portal, bag
 public/assets/
   heroes/elf/        elf.glb, elf_voice.mp3, elf_lines.json (teks Jepang, romaji, Inggris)
   heroes/inosuke/    inosuke.glb
@@ -146,7 +153,7 @@ Kalau `Code.gs` berubah: **Deploy → Manage deployments → Edit → New versio
 
 ## Party dan voice chat
 
-Butuh akun dan `api` yang sudah terisi (bagian di atas). Tombol orang di samping minimap (atau `P`) membuka panel: **Start a party** memberi kode 6 karakter, sampai 3 teman bergabung dengan kode itu. Anggota saling melihat hero, gerakan, jurus, dan nama, juga tampil sebagai titik hijau di minimap dan peta.
+Butuh akun dan `api` yang sudah terisi (bagian di atas). Tombol orang di bawah nama pemain (atau `P`) membuka panel: **Start a party** memberi kode 6 karakter, sampai 3 teman bergabung dengan kode itu. Anggota saling melihat hero, gerakan, jurus, dan nama, juga tampil sebagai titik hijau di minimap dan peta.
 
 | Mic (`V` atau tombol mic) | Siapa yang mendengar |
 | --- | --- |

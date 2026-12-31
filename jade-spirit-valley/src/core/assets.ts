@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { G, patch } from '../shaders/globals';
 
 const BASE = `${import.meta.env.BASE_URL}assets`;
@@ -13,7 +14,7 @@ const PBR: Record<string, { size: number; turn?: boolean; tint?: number; from?: 
 export class Assets {
   readonly missing: string[] = [];
   readonly materials: Record<string, THREE.MeshStandardMaterial> = {};
-  private gltf = new GLTFLoader();
+  private gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private models = new Map<string, Promise<GLTF>>();
   private done = 0;
   private total = 0;

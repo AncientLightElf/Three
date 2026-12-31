@@ -8,7 +8,7 @@ const sparks = (s: Stage, at: readonly [number, number, number], n: number, colo
 
 /** Bare claws of the mountain boar: embers, torn earth and brute force. */
 export const inosuke: Kit = {
-  id: 'inosuke',
+  id: 'inosuke', name: 'Inosuke', gender: 'male',
   color: EMBER,
   ribbons: [{ bone: 'bone_Left_Finger21', from: [0, 0, 0], to: [0, 0.16, 0] }, { bone: 'bone_Right_Finger21', from: [0, 0, 0], to: [0, 0.16, 0] }],
   combo: [

@@ -1,3 +1,4 @@
+import { G, glyph } from './icons';
 import type { Stats } from '../core/account';
 import type { Heightfield } from '../world/heightfield';
 import { NAME, PEAK } from '../world/qingyun';
@@ -8,10 +9,17 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, look: str
   document.body.append(e);
   return e;
 };
-export const CLOSE = '<button class="close grid size-11 shrink-0 place-items-center rounded-full text-mist/80 hover:bg-mist/10 hover:text-mist" aria-label="Close"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+export const CLOSE = `<button class="close grid size-14 shrink-0 place-items-center rounded-xl bg-linear-to-b from-[#e0584f] to-[#b5322f] text-white ring-2 ring-[#f3a79f]/70 ring-inset hover:brightness-110 small:size-11" aria-label="Close">${glyph(G.close, 'size-8 stroke-3 small:size-6')}</button>`;
 const FONT = 'ui-sans-serif, system-ui, Roboto, sans-serif';
+export const BEGINNER: Stats = { title: 'Mortal', lv: 1, exp: 0, gold: 0, point: 0 };
 /** what every player starts with; no rule of the game changes these yet */
-const VITALS = [['HP', 'bg-[#f0604a]', 100], ['MP', 'bg-[#5aa9f5]', 50], ['Hungry', 'bg-gold', 100], ['Thirsty', 'bg-[#5fd8e0]', 100]] as const;
+export const VITALS = [['HP', 'bg-[#f0604a]', 100], ['MP', 'bg-[#5aa9f5]', 50], ['Hungry', 'bg-gold', 100], ['Thirsty', 'bg-[#5fd8e0]', 100]] as const;
+const ORB = 'orb grid size-13 place-items-center rounded-full small:size-10';
+/** a value as a ring around its picture; `outer`: a second value as an arc outside it */
+const ring = (name: string, colour: string, icon: string, fill: string, outer = '') => {
+  const of = (n: string) => VITALS.find(([label]) => label === n)![2], arc = (r: number, stroke: string, width: number, share: number) => `<circle cx="28" cy="28" r="${r}" fill="none" stroke="${stroke}" stroke-width="${width}" pathLength="100" stroke-dasharray="${share} 100" transform="rotate(${r > 23 ? 150 : -90} 28 28)"/>`;
+  return `<span role="img" aria-label="${[name, outer].filter(Boolean).map((n) => `${n} ${of(n)}`).join(', ')}" class="relative grid size-14 place-items-center small:size-11"><svg class="absolute inset-0" viewBox="0 0 56 56"><circle cx="28" cy="28" r="20" fill="#2b2f33"/>${arc(20, colour, 4.5, 100)}${outer ? arc(25.5, '#4fd6ec', 3.5, 34) : ''}</svg><svg class="relative size-1/2" viewBox="0 0 24 24" fill="${fill}" aria-hidden="true"><path d="${icon}"/></svg></span>`;
+};
 const MAP = 1024, MATE = '#7df0b4';
 type Ctx = CanvasRenderingContext2D;
 
@@ -19,18 +27,18 @@ interface Goal { n: string; x: number; z: number }
 
 /** Minimap with compass, world map, waypoint, clock, place names, item timers and the portal menu. */
 export class Hud {
-  private mini = el('canvas', 'minimap', 'fixed top-(--t) right-(--r) size-44 cursor-pointer rounded-full shadow-lg shadow-black/40 ring-2 ring-mist/70 small:size-[118px] idle:invisible');
-  private clock = el('button', 'clock', 'chip group fixed top-[calc(var(--t)+184px)] right-[calc(var(--r)+88px)] flex min-h-9 translate-x-1/2 items-center gap-2 rounded-full px-3.5 text-sm font-semibold tabular-nums small:top-[calc(var(--t)+124px)] small:right-[calc(var(--r)+59px)] idle:invisible [&.fast]:bg-celadon [&.fast]:text-jade', '<i class="size-3 rounded-full bg-gold group-[.night]:bg-transparent group-[.night]:shadow-[inset_-3px_-2px_0_1px_#cfe0f5]"></i><span></span>');
-  private place = el('p', 'place', 'pointer-events-none fixed top-[15%] left-1/2 -translate-x-1/2 text-4xl font-bold tracking-tight whitespace-nowrap text-white opacity-0 drop-shadow-[0_2px_8px_rgb(0_0_0/.7)] small:text-2xl idle:invisible [&.show]:animate-place');
-  private world = el('div', 'world', 'veil hidden place-content-center [&.open]:grid', `<canvas class="size-[min(92vmin,900px)] cursor-crosshair rounded-3xl shadow-2xl shadow-black/60 ring-1 ring-mist/30"></canvas><p class="chip absolute bottom-(--b) left-(--l) max-w-40 rounded-xl px-3 py-2 text-sm">Tap the map to set a waypoint</p><div class="chip absolute top-(--t) right-(--r) rounded-full">${CLOSE}</div>`);
-  private menu = el('div', 'portal', 'veil hidden place-items-center [&.open]:grid', '<section class="sheet grid max-h-[94dvh] w-[min(36rem,94vw)] gap-4 overflow-auto p-6 short:gap-3 short:p-5"><h2 class="text-2xl font-bold tracking-tight">Travel to</h2><ul class="grid grid-cols-2 gap-2"></ul><button class="stay btn">Stay here</button></section>');
+  private corner = el('div', 'corner', 'fixed top-(--t) left-(--l) w-44 small:w-30 idle:invisible');
+  private mini = el('canvas', 'minimap', 'mx-auto block size-40 cursor-pointer rounded-full shadow-lg shadow-black/40 ring-3 ring-[#cfe9e4]/60 small:size-27');
+  private clock = el('button', 'clock', 'group absolute -top-1 -left-1 flex min-h-8 items-center gap-1.5 text-sm font-semibold tabular-nums drop-shadow-[0_1px_2px_rgb(0_0_0/.9)] small:text-xs [&.fast]:text-[#ffe25a]', '<i class="size-3 rounded-full bg-gold group-[.night]:bg-transparent group-[.night]:shadow-[inset_-3px_-2px_0_1px_#cfe0f5]"></i><span></span>');
+  private spot = el('p', 'where', 'pointer-events-none text-center leading-tight drop-shadow-[0_1px_2px_rgb(0_0_0/.95)]', '<b class="block truncate text-lg font-normal small:text-sm"></b><span class="text-sm tabular-nums small:text-xs"></span>');
+  private stats = el('section', 'stats', 'fixed top-(--t) left-[calc(var(--l)+188px)] w-60 bg-black/45 px-3 pt-1 pb-2 small:left-[calc(var(--l)+128px)] small:w-38 small:px-2 small:pb-1.5 idle:invisible', '<p class="flex items-baseline gap-1.5 text-lg leading-snug small:text-sm"><span class="name truncate"></span><span class="lv shrink-0"></span><span class="xp ml-auto shrink-0 text-sm text-[#ffe08a] tabular-nums small:text-[.65rem]"></span></p><i class="mt-0.5 block h-1.5 w-full bg-[#3fc66b]"></i><span class="exp mt-1 block h-1 bg-white/20" role="progressbar" aria-label="EXP"><i class="block h-full bg-[#ffd257]"></i></span>');
+  private tools = el('div', 'tools', 'fixed top-[calc(var(--t)+52px)] left-[calc(var(--l)+188px)] flex gap-3 small:top-[calc(var(--t)+50px)] small:left-[calc(var(--l)+128px)] small:gap-2 narrow:w-34 narrow:flex-wrap idle:invisible', [['map-open', 'World map (M)', G.map], ['quest-open', 'Quests (Q)', G.quest], ['shop-open', 'Shop (O)', G.shop], ['info-open', 'Info (K)', G.info], ['home', 'Choose a hero', G.home]].map(([id, label, d]) => `<button id="${id}" class="${ORB} relative" aria-label="${label.replace(/ \(.*/, '')}" title="${label}">${glyph(d)}</button>`).join(''));
+  private place = el('p', 'place', 'pointer-events-none fixed top-[24%] left-1/2 -translate-x-1/2 text-4xl whitespace-nowrap text-white opacity-0 drop-shadow-[0_2px_8px_rgb(0_0_0/.7)] small:text-2xl idle:invisible [&.show]:animate-place');
+  private world = el('div', 'world', 'veil z-30 hidden place-content-center [&.open]:grid', `<canvas class="size-[min(92vmin,900px)] cursor-crosshair rounded-xl shadow-2xl shadow-black/60 ring-2 ring-[#8fd3d8]/60"></canvas><p class="chip absolute bottom-(--b) left-(--l) max-w-40 rounded-xl px-3 py-2 text-sm">Tap the map to set a waypoint</p><div class="absolute top-(--t) right-(--r)">${CLOSE}</div>`);
+  private menu = el('div', 'portal', 'veil z-30 hidden place-items-center [&.open]:grid', '<section class="sheet grid max-h-[94dvh] w-[min(36rem,94vw)] gap-4 overflow-auto p-6 short:gap-3 short:p-5"><h2 class="text-2xl">Travel to</h2><ul class="grid grid-cols-2 gap-2"></ul><button class="stay btn">Stay here</button></section>');
   private fade = el('div', 'fade', 'pointer-events-none fixed inset-0 z-20 bg-[#cdf6ff] opacity-0 transition-opacity duration-400 [&.on]:opacity-100');
-  private guide = el('button', 'guide', 'chip fixed top-(--t) left-1/2 hidden min-h-9 -translate-x-1/2 items-center gap-2 rounded-full pr-4 pl-2.5 text-sm font-semibold whitespace-nowrap tabular-nums narrow:left-(--l) narrow:max-w-[calc(100vw-210px)] narrow:translate-x-0 idle:invisible [&.on]:flex', '<svg class="size-5 shrink-0 fill-gold" viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span class="truncate"></span><b class="font-medium text-celadon"></b>');
-  private side = el('div', 'status-side', 'pointer-events-none fixed top-(--t) left-(--l) flex w-56 flex-col items-start gap-1.5 small:w-44 narrow:top-[calc(var(--t)+46px)] idle:invisible');
-  private stats = el('section', 'stats', 'chip w-full rounded-2xl p-3 text-xs tabular-nums small:p-2.5', `<div class="flex items-baseline justify-between gap-2"><b class="name truncate text-base leading-tight font-bold small:text-sm"></b><span class="lv shrink-0 font-semibold"></span></div><p class="title mb-1.5 truncate text-celadon"></p>
-    <dl class="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1">${VITALS.map(([label, colour, value]) => `<dt>${label}</dt><dd class="col-span-2 grid grid-cols-subgrid items-center"><span class="h-1.5 overflow-hidden rounded-full bg-black/40"><i class="block h-full w-full rounded-full ${colour}"></i></span><span class="text-right font-semibold">${value}</span></dd>`).join('')}</dl>
-    <dl class="mt-2 grid grid-cols-3 gap-2">${['EXP', 'Gold', 'Point'].map((n) => `<div><dt class="text-mist/70">${n}</dt><dd class="${n.toLowerCase()} truncate font-semibold"></dd></div>`).join('')}</dl>`);
-  private timers = el('div', 'buffs', 'flex flex-col items-start gap-1.5 text-sm font-medium tabular-nums');
+  private guide = el('button', 'guide', 'chip fixed top-(--t) left-1/2 hidden min-h-9 -translate-x-1/2 small:left-[56%] narrow:top-[calc(var(--t)+164px)] items-center gap-2 rounded-full pr-4 pl-2.5 text-sm font-semibold whitespace-nowrap tabular-nums narrow:left-(--l) narrow:max-w-[70vw] narrow:translate-x-0 idle:invisible [&.on]:flex', '<svg class="size-5 shrink-0 fill-gold" viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span class="truncate"></span><b class="font-medium text-celadon"></b>');
+  private timers = el('div', 'buffs', 'pointer-events-none fixed top-[calc(var(--t)+66px)] right-(--r) flex flex-col items-end gap-1.5 text-sm tabular-nums small:top-[calc(var(--t)+54px)] narrow:top-[calc(var(--t)+204px)] idle:invisible');
   private goal?: Goal;
   /** small marks on the minimap: things to gather nearby */
   dots: { p: { x: number; z: number }; back: number }[] = [];
@@ -43,6 +51,7 @@ export class Hud {
   private zones: { n: string; x: number; z: number; r: number }[];
   onFast?: () => void;
   onZone?: (name: string) => void;
+  onHome?: () => void;
   onMap?: (open: boolean) => void;
   mapOpen = false;
   menuOpen = false;
@@ -50,7 +59,9 @@ export class Hud {
   constructor(private hf: Heightfield) {
     const L = hf.layout, z = (n: string, x: number, zz: number, r: number) => ({ n, x, z: zz, r });
     this.mini.width = this.mini.height = 176 * Math.min(2, devicePixelRatio);
-    this.map = this.render(); this.side.append(this.stats, this.timers); this.player();
+    this.map = this.render(); el('div', 'vitals', 'pointer-events-none fixed top-(--t) right-[calc(var(--r)+68px)] z-20 flex gap-3 small:right-[calc(var(--r)+52px)] small:gap-1.5 narrow:ingame:top-[calc(var(--t)+52px)] narrow:ingame:right-(--r) narrow:ingame:flex-col off:invisible', ring('HP', '#35d07f', G.heart, '#f2584e', 'MP') + ring('Hungry', '#f5c842', G.meat, '#f0c05a') + ring('Thirsty', '#35d07f', G.drop, '#5fe0d8'));
+    this.corner.append(this.mini, this.clock, this.spot); 
+    this.tools.querySelector<HTMLElement>('#map-open')!.onclick = () => this.toggleMap(true); this.tools.querySelector<HTMLElement>('#home')!.onclick = () => this.onHome?.();
     this.zones = [
       z('Jade Village', L.village[0], L.village[1], 60), z('Aldermoor', L.medieval[0], L.medieval[1], 105), z('East Bay Harbor', L.town[0], L.town[1], 100),
       z('Fire Mountain', L.volcano[0], L.volcano[1], 150), z('Sky Lake', L.lakes[0][0], L.lakes[0][1], 190), z('West Lake', L.lakes[1][0], L.lakes[1][1], 110),
@@ -115,11 +126,16 @@ export class Hud {
     else this.goal = hit && near(hit) < reach ? { n: hit.n, x: hit.x, z: hit.z } : { n: 'Waypoint', x, z };
   }
 
-  /** name and values in the corner; without an account those of a beginner */
-  player(name = 'Guest', s: Stats = { title: 'Mortal', lv: 1, exp: 0, gold: 0, point: 0 }) {
-    const set = (q: string, v: string) => (this.stats.querySelector(q)!.textContent = v), n = (v: number) => v.toLocaleString('en', { notation: v < 1e5 ? 'standard' : 'compact' });
-    set('.name', name); set('.lv', `LV ${s.lv}`); set('.title', s.title); set('.exp', n(s.exp)); set('.gold', n(s.gold)); set('.point', n(s.point));
+/** `exp`: within the level, and what the level takes; `waiting`: rewards to claim */
+  player(name = 'Guest', { lv }: Stats, [at, of]: [number, number], waiting: number) {
+    const $ = (s: string) => this.stats.querySelector<HTMLElement>(s)!, bar = $('.exp');
+    $('.name').textContent = name; $('.lv').textContent = `Lv.${lv}`; $('.xp').textContent = `${at}/${of}`;
+    bar.setAttribute('aria-valuenow', String(at)); bar.setAttribute('aria-valuemax', String(of)); (bar.firstElementChild as HTMLElement).style.width = `${(at / of) * 100}%`;
+    const quest = document.querySelector<HTMLElement>('#quest-open')!; quest.querySelector('b')?.remove();
+    if (waiting) quest.insertAdjacentHTML('beforeend', `<b class="absolute -top-1 -right-1 size-5 rounded-full bg-[#e0584f] text-center text-xs leading-5" aria-label="${waiting} to claim">${waiting}</b>`);
   }
+  /** waypoint to a place by its name */
+  guideTo(name: string) { const z = this.zones.find((o) => o.n === name) ?? this.hf.layout.portals.map(([n, x, , z]) => ({ n, x, z })).find((o) => o.n === name); if (z) this.goal = { n: z.n, x: z.x, z: z.z }; }
 
   /** remaining seconds of each active item */
   buffs(list: { name: string; left: number }[]) {
@@ -145,11 +161,11 @@ export class Hud {
     this.arrow(g, w / 2, w / 2, camYaw - heading, w / 176);
     this.compass(g, w, camYaw);
     this.lead(g, w, x, z, camYaw, scale);
-    this.clock.lastElementChild!.textContent = time;
+    this.clock.lastElementChild!.textContent = time; this.spot.lastElementChild!.textContent = `${Math.round(x)}, ${Math.round(z)}`;
     this.clock.classList.toggle('night', hours < 6 || hours > 18);
     this.clock.classList.toggle('fast', fast);
     const hit = this.zones.filter((o) => Math.hypot(o.x - x, o.z - z) < o.r).sort((a, b) => a.r - b.r)[0]?.n ?? '';
-    if (hit !== this.zone) { this.zone = hit; if (hit) { this.unlocked.add(hit); this.say(hit); this.onZone?.(hit); } }
+    if (hit !== this.zone) { this.zone = hit; this.spot.firstElementChild!.textContent = hit || 'Wilderness'; if (hit) { this.unlocked.add(hit); this.say(hit); this.onZone?.(hit); } }
     if (this.mapOpen) this.drawWorld(x, z, heading);
   }
 

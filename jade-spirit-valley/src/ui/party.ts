@@ -3,10 +3,9 @@ import type { Account } from '../core/account';
 import type { Guests } from '../heroes/guest';
 import { NEAR, type Mate, type Mode, type Party } from '../net/party';
 import { CLOSE } from './hud';
+import { G, glyph } from './icons';
 
-const icon = (d: string, size: string) => `<svg class="icon ${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const PEOPLE = 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.500a3.5 3.5 0 0 1 0 6.200M18 14.500a6.5 6.5 0 0 1 3.5 5.5';
-const MIC = 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.500V21', OFF = `${MIC}M4 4l16 16`;
+const OFF = `${G.mic}M4 4l16 16`;
 const VOICE: [Mode, string][] = [['off', 'Off'], ['near', `Nearby, ${NEAR} m`], ['party', 'Whole party']];
 
 /** The party button, the microphone button, the panel behind them and the names above the other players. */
@@ -22,14 +21,14 @@ export class PartyPanel {
   private busy = false;
 
   constructor(private party: Party, private account: Account, private where: () => THREE.Vector3) {
-    const { button: b, voice: v, panel: p, names: n } = this, spot = 'chip fixed right-[calc(var(--r)+186px)] size-11 place-items-center rounded-2xl small:right-[calc(var(--r)+128px)] idle:invisible';
-    b.id = 'party-open'; b.className = `${spot} top-[calc(var(--t)+52px)] grid`; b.title = 'Party (P)'; b.setAttribute('aria-label', 'Party'); b.onclick = () => this.toggle();
-    b.innerHTML = `${icon(PEOPLE, 'size-6')}<i class="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-celadon text-xs font-bold text-jade not-italic empty:hidden"></i>`;
-    v.id = 'voice'; v.className = `${spot} top-[calc(var(--t)+104px)] grid [&.on]:bg-celadon [&.on]:text-jade`; v.title = 'Microphone (V)'; v.onclick = () => void this.toggleVoice();
+    const { button: b, voice: v, panel: p, names: n } = this, orb = 'orb relative size-13 place-items-center rounded-full small:size-10';
+    b.id = 'party-open'; b.className = `${orb} grid`; b.title = 'Party (P)'; b.setAttribute('aria-label', 'Party'); b.onclick = () => this.toggle();
+    b.innerHTML = `${glyph(G.people)}<i class="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-celadon text-xs font-bold text-jade not-italic empty:hidden"></i>`;
+    v.id = 'voice'; v.className = `${orb} grid [&.on]:bg-celadon [&.on]:text-jade`; v.title = 'Microphone (V)'; v.onclick = () => void this.toggleVoice();
     n.id = 'names'; n.className = 'pointer-events-none fixed inset-0 overflow-hidden idle:invisible';
-    p.id = 'party'; p.className = 'veil hidden place-items-center [&.open]:grid'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Party');
+    p.id = 'party'; p.className = 'veil z-30 hidden place-items-center [&.open]:grid'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Party');
     p.innerHTML = `<section class="sheet flex max-h-[96dvh] w-[min(30rem,94vw)] flex-col gap-4 overflow-auto p-5 short:w-[min(44rem,94vw)] short:gap-3 short:px-5 short:py-3">
-      <header class="flex items-center justify-between gap-4"><h2 class="text-2xl font-bold tracking-tight">Party</h2>${CLOSE}</header>
+      <header class="flex items-center justify-between gap-4"><h2 class="text-2xl ">Party</h2>${CLOSE}</header>
       <div class="guest grid gap-3"><p>Log in to play together. A party needs an account, so that everybody can see who is who.</p><div class="flex gap-3"><button class="enter btn-main grow">Log in</button><button class="new btn grow">Register</button></div></div>
       <div class="alone grid gap-3"><p class="text-mist/80">Start a party and send its code to up to three friends, or enter the code you got.</p>
         <button class="create btn-main">Start a party</button>
@@ -37,9 +36,9 @@ export class PartyPanel {
       <div class="together grid gap-4 short:grid-cols-2 short:gap-x-8">
         <div class="grid content-start gap-4 short:gap-2"><div class="flex items-center justify-between gap-4"><div><span class="text-sm text-mist/80">Party code</span><b class="code block text-3xl leading-tight font-bold tracking-widest select-text"></b></div><button class="copy btn">Copy code</button></div>
         <ul class="grid gap-2 short:gap-1"></ul></div>
-        <div class="grid content-start gap-4"><fieldset><legend class="mb-1.5 text-sm text-mist/80">Who hears your microphone</legend><div class="chip flex rounded-xl p-1">${VOICE.map(([m, label]) => `<label class="contents"><input type="radio" name="voice" value="${m}" class="peer sr-only" /><span class="grid min-h-10 grow place-items-center rounded-lg px-2 text-center text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">${label}</span></label>`).join('')}</div></fieldset>
+        <div class="grid content-start gap-4"><fieldset><legend class="mb-1.5 text-sm text-mist/80">Who hears your microphone</legend><div class="chip flex rounded-md p-1">${VOICE.map(([m, label]) => `<label class="contents"><input type="radio" name="voice" value="${m}" class="peer sr-only" /><span class="grid min-h-10 grow place-items-center rounded-md px-2 text-center text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">${label}</span></label>`).join('')}</div></fieldset>
         <button class="leave btn">Leave party</button></div></div>
-      <p role="alert" class="rounded-xl bg-cinnabar/25 px-3 py-2 text-sm empty:hidden"></p>
+      <p role="alert" class="rounded-md bg-cinnabar/25 px-3 py-2 text-sm empty:hidden"></p>
       <p class="hint text-sm text-mist/70">Party members connect to each other directly and can see each other’s IP address. Share the code only with people you know.</p></section>`;
     const $ = <T extends HTMLElement>(s: string) => p.querySelector<T>(s)!, main = (s: string) => () => document.querySelector<HTMLElement>(s)!.click();
     p.onclick = (e) => { if (e.target === p) this.toggle(false); };
@@ -49,7 +48,7 @@ export class PartyPanel {
     $('.copy').onclick = () => void navigator.clipboard.writeText(party.code).then(() => { $('.copy').textContent = 'Copied'; setTimeout(() => ($('.copy').textContent = 'Copy code'), 1600); }, () => this.problem('Copying is not allowed here. Read the code out or type it.'));
     p.querySelectorAll<HTMLInputElement>('[name=voice]').forEach((r) => { r.onchange = () => void this.speak(r.value as Mode); });
     addEventListener('keydown', (e) => { if (this.open && e.code === 'Escape' && !document.querySelector('dialog[open]')) { e.stopImmediatePropagation(); this.toggle(false); } }, true);
-    document.body.append(b, v, p); document.querySelector('#view')!.after(n); // names stay below the rest of the interface
+    document.querySelector('#home')!.before(b); document.querySelector('#side')!.append(v); document.body.append(p); document.querySelector('#view')!.after(n); // names stay below the rest of the interface
     party.onChange = () => this.draw();
     this.draw();
   }
@@ -81,7 +80,7 @@ export class PartyPanel {
   draw() {
     const { party, account, panel } = this, inside = account.name !== undefined, on = party.code !== '', $ = <T extends HTMLElement>(s: string) => panel.querySelector<T>(s)!;
     this.button.hidden = !account.available; this.button.querySelector('i')!.textContent = on ? String(party.mates.length + 1) : '';
-    this.voice.hidden = !on; this.voice.classList.toggle('on', party.mode !== 'off'); this.voice.innerHTML = icon(party.mode === 'off' ? OFF : MIC, 'size-6'); this.voice.setAttribute('aria-label', party.mode === 'off' ? 'Turn microphone on' : 'Turn microphone off');
+    this.voice.hidden = !on; this.voice.classList.toggle('on', party.mode !== 'off'); this.voice.innerHTML = glyph(party.mode === 'off' ? OFF : G.mic); this.voice.setAttribute('aria-label', party.mode === 'off' ? 'Turn microphone on' : 'Turn microphone off');
     $('.guest').hidden = inside; $('.alone').hidden = !inside || on; $('.together').hidden = !on; $('.hint').hidden = !inside;
     $<HTMLButtonElement>('.create').disabled = $<HTMLButtonElement>('.join').disabled = this.busy;
     if (!on || !this.open) return;

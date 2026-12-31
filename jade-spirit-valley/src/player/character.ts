@@ -13,6 +13,11 @@ const WALK = 1.55, RUN = 4.6;
 export class Character {
   readonly root = new THREE.Group();
   private mixer!: THREE.AnimationMixer;
+  /** rides an animal: the legs hold on to it while the arms do as they please */
+  sit = false;
+  /** height of the hips above the feet */
+  hips = 1;
+  private seat?: { hips: THREE.Object3D; at: THREE.Vector3; turn: THREE.Quaternion; legs: THREE.Object3D[][] };
   private act = {} as Record<Clip, THREE.AnimationAction>;
   private w: Record<Clip, number> = { idle: 1, walk: 0, run: 0, jump: 0, fall: 0, land: 0 };
   private air = 0;
@@ -47,6 +52,9 @@ export class Character {
       a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0);
     }
     for (const clip of animations) if (!(NAMES as string[]).includes(clip.name)) c.moves.set(clip.name, c.mixer.clipAction(clip));
+    c.mixer.update(0); c.root.updateMatrixWorld(true);
+    const bone = (n: string) => scene.getObjectByName(`bone_${n}`)!, hips = bone('Hips');
+    c.seat = { hips, at: hips.position.clone(), turn: hips.quaternion.clone(), legs: ['Left', 'Right'].map((s) => [`${s}LegUpper`, `${s}Leg`, `${s}Ankle`, `${s}Toe`].map(bone)) }; c.hips = hips.getWorldPosition(new THREE.Vector3()).y - 0.09;
     return c;
   }
 
@@ -104,6 +112,22 @@ export class Character {
     for (const n of NAMES) { this.w[n] += (t[n] - this.w[n]) * k; this.act[n].setEffectiveWeight(this.w[n] < 0.002 ? 0 : this.w[n] * share); }
     this.face?.update(dt);
     this.mixer.update(dt);
+    if (this.sit) this.ride();
+  }
+
+  /** thighs around the animal, shins down, toes ahead */
+  private ride() {
+    const { hips, at, turn, legs } = this.seat!;
+    hips.position.copy(at); hips.quaternion.copy(turn); this.root.updateWorldMatrix(true, true); this.root.getWorldQuaternion(_turn);
+    legs.forEach((leg, i) => {
+      const side = i ? -1 : 1;
+      for (const [k, v] of ([[side * 0.62, -0.5, 0.6], [side * 0.12, -0.97, -0.2], [side * 0.2, -0.35, 0.9]] as const).entries()) {
+        leg[k].getWorldPosition(_a); leg[k + 1].getWorldPosition(_b).sub(_a).normalize();
+        _q.setFromUnitVectors(_b, _a.set(v[0], v[1], v[2]).normalize().applyQuaternion(_turn)).multiply(leg[k].getWorldQuaternion(_p));
+        leg[k].quaternion.copy(leg[k].parent!.getWorldQuaternion(_p).invert().multiply(_q)); leg[k].updateWorldMatrix(false, true);
+      }
+    });
   }
 }
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _turn = new THREE.Quaternion();
 const ease = (x: number) => x * x * (3 - 2 * x);
