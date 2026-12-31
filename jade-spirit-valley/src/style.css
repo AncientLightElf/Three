@@ -11,11 +11,11 @@ h1 { font-size: clamp(2.6rem, 7vw, 5.6rem); font-weight: 400; line-height: .98; 
 #status { color: #d3dacb; max-width: 60ch; }
 #enter { align-self: flex-start; font: inherit; font-size: 1.1rem; color: #14201a; background: #d9b46a; border: 0; padding: 12px 26px; cursor: pointer; }
 #enter:hover { background: #ecca84; }
-#downloads, #graphics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dacb; }
-#downloads :is(a, button), #graphics select { font: inherit; cursor: pointer; color: #f3ecd8; padding: 9px 18px; border: 1px solid rgb(217 180 106 / .6); background: rgb(13 21 18 / .45); text-decoration: none; }
+#downloads, #graphics, #account:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dacb; }
+#downloads :is(a, button), #account button, #graphics select { font: inherit; cursor: pointer; color: #f3ecd8; padding: 9px 18px; border: 1px solid rgb(217 180 106 / .6); background: rgb(13 21 18 / .45); text-decoration: none; }
 #graphics option { color: #f3ecd8; background: #101a16; }
-#downloads :is(a, button):hover { background: rgb(217 180 106 / .22); }
-:is(#enter, #downloads :is(a, button), #graphics select, summary):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 3px; }
+:is(#downloads :is(a, button), #account button):hover { background: rgb(217 180 106 / .22); }
+:is(#enter, #account button, #downloads :is(a, button), #graphics select, summary):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 3px; }
 #debug { position: fixed; top: 10px; left: 10px; font: 12px/1.45 ui-monospace, monospace; background: rgb(0 0 0 / .5); padding: 8px 10px; }
 @media (prefers-reduced-motion: reduce) { #intro, #bar i { transition: none; } }
 #minimap { position: fixed; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: 176px; height: 176px; border-radius: 50%; border: 2px solid rgb(217 180 106 / .75); box-shadow: 0 2px 18px rgb(0 0 0 / .4); cursor: pointer; }
@@ -87,3 +87,4 @@ body:not(.playing) :is(#minimap, #clock, #place, #touch, #bag-open, #guide, #buf
 :is(#bag button, #bag-open, #guide, .close):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 2px; }
 @media (max-width: 700px), (max-height: 480px) { #bag-open { right: calc(max(16px, env(safe-area-inset-right)) + 126px); } #buffs { font-size: .9rem; } }
 @media (max-width: 560px) { #guide { left: max(12px, env(safe-area-inset-left)); translate: none; max-width: calc(100vw - 210px); }  #buffs { top: 60px; } }
+#bag .equip { margin-bottom: 10px; } #bag .equip:empty { display: none; }

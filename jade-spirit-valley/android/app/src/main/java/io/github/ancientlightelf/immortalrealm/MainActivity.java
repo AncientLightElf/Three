@@ -41,7 +41,23 @@ public final class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " ImmortalRealmApp");
         web.setWebViewClient(new Client());
         setContentView(web);
-        web.loadUrl("https://" + HOST + "/index.html");
+        String code = state == null ? loginCode(getIntent()) : null;
+        web.loadUrl("https://" + HOST + "/index.html" + (code == null ? "" : "#code=" + code));
+    }
+
+    /** back from the login page in the browser while the game is still open */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String code = loginCode(intent);
+        if (code != null) web.evaluateJavascript("dispatchEvent(new CustomEvent('login-code', { detail: '" + code + "' }))", null);
+    }
+
+    /** any app can send this intent, so nothing but a well-formed code gets through */
+    private static String loginCode(Intent intent) {
+        Uri u = intent.getData();
+        String code = u == null || !"xianxia".equals(u.getScheme()) ? null : u.getQueryParameter("code");
+        return code != null && code.matches("[0-9A-Za-z_]{64}") ? code : null;
     }
 
     @Override

@@ -16,7 +16,7 @@ export class Bag {
     const { button: b, panel: p } = this;
     b.id = 'bag-open'; b.innerHTML = svg(PACK); b.setAttribute('aria-label', 'Inventory'); b.title = 'Inventory (B)'; b.onclick = () => this.toggle();
     p.id = 'bag'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Inventory');
-    p.innerHTML = `<section><header><h2>Inventory</h2><button class="close" aria-label="Close">${svg('M6 6l12 12M18 6L6 18')}</button></header><div class="grid"></div><footer><div><b></b><p></p></div><button class="use">Use</button></footer></section>`;
+    p.innerHTML = `<section><header><h2>Inventory</h2><button class="close" aria-label="Close">${svg('M6 6l12 12M18 6L6 18')}</button></header><div class="grid"></div><p class="equip"></p><footer><div><b></b><p></p></div><button class="use">Use</button></footer></section>`;
     p.addEventListener('click', (e) => { if (e.target === p) this.toggle(false); });
     p.querySelector<HTMLElement>('.close')!.onclick = () => this.toggle(false);
     p.querySelector<HTMLElement>('.use')!.onclick = () => { if (this.items.take(this.picked)) { const i = this.picked; this.toggle(false); this.onUse?.(i); } };
@@ -25,6 +25,9 @@ export class Bag {
     items.onChange = () => this.draw();
     this.draw();
   }
+
+  /** bought equipment, from the account */
+  equip(names: string[]) { this.panel.querySelector('.equip')!.textContent = names.length ? `Equipment: ${names.join(', ')}` : ''; }
 
   toggle(open = !this.open) {
     if (open === this.open) return;
@@ -43,7 +46,7 @@ export class Bag {
       s.onclick = () => { this.picked = i; this.draw(); };
       return s;
     }));
-    this.panel.querySelector('b')!.textContent = it.name; this.panel.querySelector('p')!.textContent = it.about;
+    this.panel.querySelector('b')!.textContent = it.name; this.panel.querySelector('footer p')!.textContent = it.about;
     this.panel.querySelector<HTMLButtonElement>('.use')!.disabled = n < 1;
   }
 }

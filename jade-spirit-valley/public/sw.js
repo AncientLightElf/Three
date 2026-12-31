@@ -40,7 +40,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(BASE)) return;
-  e.respondWith(e.request.mode === 'navigate' ? page() : file(e.request));
+  e.respondWith(/^(index\.html)?$/.test(pathOf(e.request.url)) ? page() : file(e.request));
 });
 // what the page had loaded before this worker took over
 self.addEventListener('message', (e) => e.waitUntil((async () => {

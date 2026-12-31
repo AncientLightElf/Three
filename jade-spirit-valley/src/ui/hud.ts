@@ -25,6 +25,8 @@ export class Hud {
   private goal?: Goal;
   /** small marks on the minimap: things to gather nearby */
   dots: { p: { x: number; z: number }; back: number }[] = [];
+  /** places the player has been to; the others are dim on the world map */
+  readonly unlocked = new Set<string>();
   private map: HTMLCanvasElement;
   private zone = '';
   private zones: { n: string; x: number; z: number; r: number }[];
@@ -89,6 +91,9 @@ export class Hud {
 
   private at = (v: number, n: number) => ((v + this.hf.half) / this.hf.layout.size) * n;
 
+  /** every place on the map and whether it is unlocked */
+  get places() { return Object.fromEntries(this.zones.map((z) => [z.n, this.unlocked.has(z.n)])); }
+
   toggleMap(open = !this.mapOpen) { if (open === this.mapOpen) return; this.mapOpen = open; this.world.classList.toggle('open', open); this.onMap?.(open); }
 
   /** a tap on the world map: snap to a named place close by, clear the waypoint when it is tapped again */
@@ -122,7 +127,7 @@ export class Hud {
     this.clock.classList.toggle('night', hours < 6 || hours > 18);
     this.clock.classList.toggle('fast', fast);
     const hit = this.zones.filter((o) => Math.hypot(o.x - x, o.z - z) < o.r).sort((a, b) => a.r - b.r)[0]?.n ?? '';
-    if (hit !== this.zone) { this.zone = hit; if (hit) { this.say(hit); this.onZone?.(hit); } }
+    if (hit !== this.zone) { this.zone = hit; if (hit) { this.unlocked.add(hit); this.say(hit); this.onZone?.(hit); } }
     if (this.mapOpen) this.drawWorld(x, z, heading);
   }
 
@@ -176,6 +181,7 @@ export class Hud {
       const px = Math.min(n - 90 * k, Math.max(90 * k, this.at(o.x, n))), here = this.goal && Math.hypot(o.x - this.goal.x, o.z - this.goal.z) < 90, py = this.at(o.z, n) + (here ? 22 : -14) * k;
       const w = g.measureText(o.n).width / 2, box = [px - w, px + w, py - 15 * k, py + 4 * k];
       if (taken.some(([a, b, c, d]) => box[0] < b && box[1] > a && box[2] < d && box[3] > c)) continue;
+      g.fillStyle = this.unlocked.has(o.n) ? '#fff4d8' : '#a3ab9c';
       taken.push(box); g.strokeText(o.n, px, py); g.fillText(o.n, px, py);
     }
     if (this.goal) {

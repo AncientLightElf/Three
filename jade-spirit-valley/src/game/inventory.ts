@@ -10,6 +10,8 @@ export const SLOTS = Object.keys(ITEMS) as Item[];
 
 const KEY = 'bag', START: Record<Item, number> = { blossom: 3, pill: 2, feather: 2, firework: 3, scroll: 1 }, MAX = 99;
 
+const amount = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? Math.min(MAX, Math.max(0, Math.floor(n))) : 0; };
+
 /** What the heroes carry. Shared by both and kept between visits. */
 export class Inventory {
   private count = { ...START };
@@ -18,7 +20,7 @@ export class Inventory {
   constructor() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Record<Item, unknown>> | null;
-      if (saved) for (const i of SLOTS) { const n = Number(saved[i]); this.count[i] = Number.isFinite(n) ? Math.min(MAX, Math.max(0, Math.floor(n))) : 0; }
+      if (saved) for (const i of SLOTS) this.count[i] = amount(saved[i]);
     } catch { /* no storage or a damaged entry: start with the first bag */ }
   }
 
@@ -27,8 +29,16 @@ export class Inventory {
   /** false when there is none left */
   take(i: Item) { if (this.count[i] < 1) return false; this.set(i, this.count[i] - 1); return true; }
 
+  get all(): Record<Item, number> { return { ...this.count }; }
+  /** everything at once, from an account; without it the first bag */
+  restore(from: Partial<Record<string, number>> = START) { this.count = Object.fromEntries(SLOTS.map((i) => [i, amount(from[i])])) as Record<Item, number>; this.keep(); }
+
   private set(i: Item, n: number) {
     this.count[i] = Math.min(MAX, n);
+    this.keep();
+  }
+
+  private keep() {
     try { localStorage.setItem(KEY, JSON.stringify(this.count)); } catch { /* lasts until the page closes */ }
     this.onChange?.();
   }

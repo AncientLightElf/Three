@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Account, isApp, type State } from './core/account';
 import { Assets, foliageMaterial } from './core/assets';
 import { Input, type Act } from './core/input';
 import { Pipeline } from './core/pipeline';
@@ -43,7 +44,7 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), intro = $('#intro'), status = $('#status'), bar = $('#bar i'), enter = $<HTMLButtonElement>('#enter');
 const params = new URLSearchParams(location.search);
 const only = isIOS ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : '';
-if (isInstalled || navigator.userAgent.includes('ImmortalRealmApp')) $('#downloads').remove();
+if (isInstalled || isApp) $('#downloads').remove();
 else {
   if (only) document.querySelectorAll(`#downloads [data-os]:not([data-os=${only}])`).forEach((a) => a.remove());
   document.querySelector<HTMLElement>('#ios')?.addEventListener('click', () => $<HTMLDialogElement>('#ios-help').showModal());
@@ -54,6 +55,7 @@ async function boot() {
   const lowered = guardLoad(), q = pickQuality(), graphics = $<HTMLSelectElement>('#graphics select');
   graphics.value = q.tier;
   graphics.onchange = () => changeQuality(graphics.value);
+  const account = new Account(), opened = account.open();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -185,6 +187,7 @@ async function boot() {
       const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now;
       for (let left = dt; left > 1e-5; left -= 1 / 30) step(Math.min(left, 1 / 30));
       world(dt);
+      if (input.enabled) account.tick(dt, snapshot);
       renderer.info.autoReset = false; renderer.info.reset();
       pipe.render(scene, camera);
       acc += Math.min(1, real); frames++;
@@ -205,9 +208,26 @@ async function boot() {
     };
     spells.prime();
     if (!params.has('test') || params.has('warm')) await warmUp();
+    const snapshot = (): State => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, hero: KITS[hero].id, items: items.all, maps: hud.places });
+    /** continue where the account left off */
+    const restore = (place: boolean) => {
+      const { profile: was, unsent } = account, at = was ? was.at : unsent, h = KITS.findIndex((k) => k.id === (was ?? unsent)?.hero), edge = hf.half - 20;
+      if (was?.items) items.restore(was.items);
+      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.equip(was?.equip ?? []);
+      if (place && h >= 0) { hero = h; show(); }
+      if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
+    };
+    const signing = $('#account'), [sign, who] = [signing.querySelector('button')!, signing.querySelector('span')!];
+    const describe = () => { signing.hidden = !account.available; who.textContent = account.name ? `Signed in as ${account.name}` : ''; sign.textContent = account.name ? 'Sign out' : 'Sign in with Google'; };
+    sign.onclick = () => { if (account.name === undefined) return void account.signIn(); items.restore(); hud.unlocked.clear(); start(); account.signOut(); };
+    status.textContent = 'Opening your account…';
+    await Promise.race([opened, new Promise((r) => setTimeout(r, 12000))]);
+    restore(true); describe();
+    account.onChange = () => { restore(!document.body.classList.contains('playing')); describe(); };
+    addEventListener('visibilitychange', () => { if (document.hidden && document.body.classList.contains('playing')) void account.save(snapshot()); });
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { player, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
