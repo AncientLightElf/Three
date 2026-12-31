@@ -1,3 +1,5 @@
+import type { Meeting } from '../net/party';
+
 /** what is kept for a player between visits */
 export interface State { x: number; y: number; z: number; yaw: number; hero: string; items: Record<string, number>; /** place → unlocked */ maps: Record<string, boolean> }
 export interface Stats { title: string; lv: number; exp: number; hp: number; mp: number; hungry: number; thirsty: number; gold: number; point: number }
@@ -24,6 +26,8 @@ export class Account {
   onChange?: () => void;
   private kept?: Kept;
   private api = '';
+  /** servers that tell players their public address, and optionally relays for strict networks */
+  ice: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
   private due = EVERY;
   private sent = '';
 
@@ -37,7 +41,8 @@ export class Account {
   async open() {
     try { this.kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { /* damaged or no storage: signed out */ }
     try {
-      this.api = (await (await fetch('account.json')).json() as { api: string }).api;
+      const { api, ice } = (await (await fetch('account.json')).json()) as { api: string; ice?: RTCIceServer[] };
+      this.api = api; if (ice) this.ice = ice;
       if (this.api && this.kept) await this.load();
     } catch (e) { console.warn('account', e); }
   }
@@ -50,6 +55,9 @@ export class Account {
       this.profile = r.player; this.keep({ token: r.token, name: r.player.name }); this.onChange?.();
     } catch { return 'The server could not be reached. Check your connection.'; }
   }
+
+  /** see server/Code.gs, `party` */
+  async meet(q: object): Promise<Meeting> { return this.kept ? this.ask({ do: 'party', token: this.kept.token, ...q }) : { error: 'signed_out' }; }
 
   signOut() { this.keep(undefined); this.profile = undefined; this.onChange?.(); }
 
@@ -80,5 +88,5 @@ export class Account {
   }
 
   /** plain text body: a "simple" request, because Apps Script cannot answer a preflight */
-  private async ask(q: object): Promise<Reply> { return (await fetch(this.api, { method: 'POST', body: JSON.stringify(q), keepalive: true, signal: AbortSignal.timeout(20000) })).json() as Promise<Reply>; }
+  private async ask<T = Reply>(q: object): Promise<T> { return (await fetch(this.api, { method: 'POST', body: JSON.stringify(q), keepalive: true, signal: AbortSignal.timeout(20000) })).json() as Promise<T>; }
 }

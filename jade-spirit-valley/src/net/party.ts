@@ -1,0 +1,222 @@
+import type { Soundscape } from '../core/audio';
+
+/** metres a voice carries when it is not sent to the whole party */
+export const NEAR = 50;
+/** nobody hears you, only party members close by do, or the whole party does */
+export type Mode = 'off' | 'near' | 'party';
+export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; vy: number; grounded: boolean; swimming: boolean; hero: string; move: string; moveTime: number }
+export interface Meeting { error?: string; code?: string; members?: { tab: string; name: string }[]; mail?: { from: string; data: string }[] }
+interface Host {
+  ask(q: object): Promise<Meeting>;
+  ice(): RTCIceServer[];
+  pose(): Pose;
+  /** yaw of the orbit camera */
+  facing(): number;
+  sound: Soundscape;
+}
+interface Note { turn: string; type: 'offer' | 'answer'; sdp: string }
+
+const PROBLEMS: Record<string, string> = { no_party: 'No party has that code.', full: 'That party is full.', wait: 'Too many attempts. Try again in a few minutes.', signed_out: 'Your session has ended. Log in again.', moved: 'You joined this party on another device.' };
+const TICK = 100, REDIAL = 20000, MODES: Mode[] = ['off', 'near', 'party'];
+const id = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+const near = (a: Pose, b: Pose) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** full volume up to 5 m, silent at 50 m */
+export const loudness = (metres: number) => Math.max(0, Math.min(1, (NEAR - metres) / (NEAR - 5))) ** 1.6;
+
+/** What another player sends is only trusted as far as it can be drawn. */
+export function readPose(data: unknown): { pose: Pose; mode: Mode } | undefined {
+  try {
+    const v = JSON.parse(String(data).slice(0, 400)) as unknown[], n = v.slice(0, 7) as number[], [x, y, z, yaw, speed, vy, moveTime] = n;
+    if (n.length < 7 || !n.every((k) => Number.isFinite(k) && Math.abs(k) < 1e4)) return;
+    return { pose: { x, y, z, yaw, speed: Math.min(20, Math.abs(speed)), vy, moveTime, grounded: v[7] === 1, swimming: v[8] === 1, hero: String(v[9]), move: String(v[10]) }, mode: MODES[Number(v[11])] ?? 'off' };
+  } catch { return; }
+}
+export const writePose = (p: Pose, mode: Mode) => JSON.stringify([...[p.x, p.y, p.z, p.yaw, p.speed, p.vy, p.moveTime].map((n) => Math.round(n * 100) / 100), +p.grounded, +p.swimming, p.hero, p.move, MODES.indexOf(mode)]);
+
+/** Another member of the party and the direct connection to them. */
+export class Mate {
+  readonly tab: string;
+  readonly name: string;
+  pose?: Pose;
+  mode: Mode = 'off';
+  connected = false;
+  speaking = false;
+  muted = false;
+  pc?: RTCPeerConnection;
+  channel?: RTCDataChannel;
+  sender?: RTCRtpSender;
+  sending = false;
+  turn = '';
+  since = 0;
+  readonly started = performance.now();
+  ears?: { source: MediaStreamAudioSourceNode; gain: GainNode; pan: StereoPannerNode; meter: AnalyserNode; pump: HTMLAudioElement };
+  constructor(tab: string, name: string) { this.tab = tab; this.name = name; }
+
+  hangUp() {
+    this.pc?.close(); this.ears?.source.disconnect(); this.ears?.pan.disconnect(); if (this.ears) this.ears.pump.srcObject = null;
+    this.pc = this.channel = this.sender = this.ears = undefined; this.connected = this.sending = this.speaking = false; this.mode = 'off';
+  }
+}
+
+/**
+ * Up to four players who see and hear each other. The account server only introduces them;
+ * positions and voices then travel directly between the players (WebRTC).
+ */
+export class Party {
+  code = '';
+  mode: Mode = 'off';
+  mates: Mate[] = [];
+  onChange?: () => void;
+  onNotice?: (text: string) => void;
+  private host: Host;
+  private tab = id();
+  private mic?: MediaStreamTrack;
+  private outbox: Record<string, string> = {};
+  private wake?: () => void;
+  private timer?: ReturnType<typeof setInterval>;
+
+  constructor(host: Host) { this.host = host; addEventListener('pagehide', () => this.leave()); }
+
+  /** without a code a new party is made; resolves to what went wrong, or to nothing */
+  async join(code = ''): Promise<string | undefined> {
+    if (this.code) this.leave();
+    this.tab = id();
+    let r: Meeting;
+    try { r = await this.host.ask({ tab: this.tab, code }); } catch { return 'The server could not be reached. Check your connection.'; }
+    if (r.error || !r.code) return PROBLEMS[r.error ?? ''] ?? 'Something went wrong. Please try again.';
+    this.code = r.code; this.host.sound.background = true; this.host.sound.start();
+    this.timer = setInterval(() => this.tick(), TICK);
+    this.meet(r); void this.keepMeeting(this.tab);
+  }
+
+  leave() {
+    if (!this.code) return;
+    void this.host.ask({ tab: this.tab, code: this.code, leave: true }).catch(() => undefined);
+    this.end();
+  }
+
+  /** resolves to what went wrong, or to nothing */
+  async speak(mode: Mode): Promise<string | undefined> {
+    const { tab } = this;
+    if (mode !== 'off' && !this.mic) {
+      let stream: MediaStream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { return 'The microphone is blocked. Allow it in the settings of your browser or phone.'; }
+      if (!this.code || tab !== this.tab || this.mic) { stream.getTracks().forEach((t) => t.stop()); if (!this.mic) return; }
+      else { [this.mic] = stream.getAudioTracks(); this.mic.onended = () => void this.speak('off'); }
+    }
+    if (mode === 'off') { this.mic?.stop(); this.mic = undefined; }
+    this.mode = mode; this.route(); this.onChange?.();
+  }
+
+  private end() {
+    clearInterval(this.timer); this.mic?.stop(); this.mic = undefined; this.mode = 'off'; this.host.sound.background = false;
+    this.mates.forEach((m) => m.hangUp()); this.mates = []; this.code = ''; this.outbox = {}; this.wake?.(); this.onChange?.();
+  }
+
+  /** ask often while somebody is still being connected, rarely afterwards */
+  private async keepMeeting(tab: string) {
+    let failures = 0;
+    while (this.code && this.tab === tab) {
+      const now = performance.now(), busy = Object.keys(this.outbox).length > 0 || this.mates.some((m) => !m.connected && now - m.since < 60000);
+      if (!Object.keys(this.outbox).length) await new Promise<void>((r) => { const t = setTimeout(r, failures ? 5000 : busy ? 2000 : 8000); this.wake = () => { clearTimeout(t); r(); }; });
+      if (!this.code || this.tab !== tab) return;
+      const mail = this.outbox; this.outbox = {};
+      try {
+        const r = await this.host.ask({ tab, code: this.code, again: true, mail });
+        if (!this.code || this.tab !== tab) return;
+        failures = 0;
+        if (r.error && r.error in PROBLEMS && r.error !== 'wait') { this.end(); this.onNotice?.(PROBLEMS[r.error]); return; }
+        this.meet(r);
+      } catch { failures++; this.outbox = { ...mail, ...this.outbox }; await new Promise((r) => setTimeout(r, 3000)); }
+    }
+  }
+
+  /** members stand in the order they came; whoever came later calls the ones before */
+  private meet({ members, mail = [] }: Meeting) {
+    if (!members) return;
+    const now = performance.now(), mine = members.findIndex((m) => m.tab === this.tab), had = this.mates;
+    this.mates = members.filter((m) => m.tab !== this.tab).map((m) => had.find((o) => o.tab === m.tab) ?? Object.assign(new Mate(m.tab, m.name), { since: now }));
+    for (const m of had) if (!this.mates.includes(m)) { if (m.connected) this.mates.push(m); else { m.hangUp(); this.onNotice?.(`${m.name} left`); } }
+    for (const m of this.mates) if (!had.includes(m) && members.findIndex((o) => o.tab === m.tab) > mine) this.onNotice?.(`${m.name} joined`);
+    for (const { from, data } of mail) { const m = this.mates.find((o) => o.tab === from); if (m) void this.read(m, data).catch((e) => console.warn('party', e)); }
+    members.slice(0, mine).forEach(({ tab }) => { const m = this.mates.find((o) => o.tab === tab)!; if (!m.connected && (!m.pc || now - m.since > REDIAL)) void this.call(m).catch((e) => console.warn('party', e)); });
+    this.onChange?.();
+  }
+
+  private open(m: Mate, turn: string) {
+    m.hangUp(); m.turn = turn; m.since = performance.now();
+    const pc = (m.pc = new RTCPeerConnection({ iceServers: this.host.ice() }));
+    pc.onconnectionstatechange = () => { if (m.pc !== pc) return; if (pc.connectionState === 'failed') { m.hangUp(); this.wake?.(); } this.onChange?.(); };
+    pc.ontrack = (e) => { if (m.pc === pc) this.listen(m, e.track); };
+    return pc;
+  }
+
+  private wire(m: Mate, c: RTCDataChannel) {
+    m.channel = c;
+    c.onopen = () => { if (m.channel === c) { m.connected = true; this.onChange?.(); } };
+    c.onclose = () => { if (m.channel === c) { m.hangUp(); this.wake?.(); this.onChange?.(); } };
+    c.onmessage = (e) => { const r = readPose(e.data); if (r && m.channel === c) { const changed = r.mode !== m.mode; m.pose = r.pose; m.mode = r.mode; if (changed) this.onChange?.(); } };
+  }
+
+  private async call(m: Mate) {
+    const pc = this.open(m, id());
+    this.wire(m, pc.createDataChannel('pose', { ordered: false, maxRetransmits: 0 }));
+    m.sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+    await this.reply(m, pc);
+  }
+
+  private async read(m: Mate, data: string) {
+    const n = JSON.parse(data) as Note;
+    if (n.type === 'answer') { if (n.turn === m.turn && m.pc?.signalingState === 'have-local-offer') await m.pc.setRemoteDescription({ type: 'answer', sdp: n.sdp }); return; }
+    const pc = this.open(m, n.turn);
+    pc.ondatachannel = (e) => this.wire(m, e.channel);
+    await pc.setRemoteDescription({ type: 'offer', sdp: n.sdp });
+    const [voice] = pc.getTransceivers();
+    if (voice) { voice.direction = 'sendrecv'; m.sender = voice.sender; }
+    await this.reply(m, pc);
+  }
+
+  /** one letter with every address in it, because the server is asked only now and then */
+  private async reply(m: Mate, pc: RTCPeerConnection) {
+    await pc.setLocalDescription();
+    if (pc.iceGatheringState !== 'complete') await new Promise<void>((r) => { setTimeout(r, 2500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') r(); }; });
+    if (m.pc !== pc || !pc.localDescription) return;
+    const { type, sdp } = pc.localDescription;
+    this.outbox[m.tab] = JSON.stringify({ turn: m.turn, type, sdp }); this.wake?.();
+  }
+
+  private listen(m: Mate, track: MediaStreamTrack) {
+    const { ctx, out } = this.host.sound;
+    if (!ctx) return;
+    const stream = new MediaStream([track]), pump = new Audio(); // Chrome only delivers a remote stream that an element plays
+    pump.muted = true; pump.srcObject = stream; void pump.play().catch(() => undefined);
+    const source = new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }), gain = new GainNode(ctx, { gain: 0 }), pan = new StereoPannerNode(ctx), meter = new AnalyserNode(ctx, { fftSize: 512 });
+    source.connect(meter).connect(gain).connect(pan).connect(out);
+    m.ears = { source, gain, pan, meter, pump };
+  }
+
+  private tick() {
+    const me = this.host.pose(), text = writePose(me, this.mode), yaw = this.host.facing(), { ctx } = this.host.sound;
+    for (const m of this.mates) {
+      if (m.channel?.readyState === 'open') m.channel.send(text);
+      if (!m.ears || !ctx) continue;
+      const { gain, pan, meter } = m.ears, far = m.pose ? near(me, m.pose) : Infinity, close = m.mode === 'near', level = m.muted || m.mode === 'off' ? 0 : close ? loudness(far) : 1;
+      gain.gain.setTargetAtTime(level * 1.4, ctx.currentTime, 0.08);
+      pan.pan.setTargetAtTime(close && m.pose && far > 1 ? (0.7 * ((m.pose.x - me.x) * Math.cos(yaw) - (m.pose.z - me.z) * Math.sin(yaw))) / far : 0, ctx.currentTime, 0.08);
+      meter.getFloatTimeDomainData(wave);
+      m.speaking = level > 0 && Math.sqrt(wave.reduce((s, v) => s + v * v, 0) / wave.length) > 0.012;
+    }
+    this.route();
+  }
+
+  /** the voice is only sent to those who should hear it, so nobody further away can listen in */
+  private route() {
+    const me = this.host.pose();
+    for (const m of this.mates) {
+      const want = !!this.mic && m.connected && (this.mode === 'party' || (this.mode === 'near' && !!m.pose && near(me, m.pose) < NEAR));
+      if (want === m.sending || !m.sender) continue;
+      m.sending = want; void m.sender.replaceTrack(want ? this.mic! : null).catch(() => { m.sending = false; });
+    }
+  }
+}
+const wave = new Float32Array(512);

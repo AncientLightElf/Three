@@ -26,6 +26,8 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | 1–6 | menu wajah | emote sesuai hero; Dance berhenti kalau ditekan lagi |
 | B / I | ikon backpack | inventory |
 | E | menu wajah | ngobrol sesuai waktu dan tempat |
+| P | tombol orang | party |
+| V | tombol mic | mikrofon party hidup/mati |
 | C | tombol ganti | ganti karakter (elf / Inosuke) |
 | Scroll | – | jarak kamera |
 | M | tap minimap | peta dunia; tap peta untuk memasang penanda arah, tap lagi untuk menghapus |
@@ -58,6 +60,7 @@ src/
   world/             heightfield, terrain, water, sky, scatter (pohon), grass, litter (kerikil, daun
                      gugur), stones, elven, ambience, showcase, qingyun,
                      landmarks (bangunan), cave, effects, lights, backdrop, colliders
+  net/party.ts       party: koneksi antar pemain, posisi, suara
   heroes/            satu file per hero: elf.ts, inosuke.ts (jurus, emote, efek, dialog); kit.ts (tipe),
                      actor.ts (menjalankan kit), trail.ts (jejak senjata)
   fx/                spells.ts: semua efek dalam 2 draw call
@@ -141,6 +144,20 @@ Game hanya bisa mengubah `MapLocations`, `UnlockMap`, `LockMap`, `Items`, dan `H
 
 Kalau `Code.gs` berubah: **Deploy → Manage deployments → Edit → New version**, URL-nya tetap.
 
+## Party dan voice chat
+
+Butuh akun dan `api` yang sudah terisi (bagian di atas). Tombol orang di samping minimap (atau `P`) membuka panel: **Start a party** memberi kode 6 karakter, sampai 3 teman bergabung dengan kode itu. Anggota saling melihat hero, gerakan, jurus, dan nama, juga tampil sebagai titik hijau di minimap dan peta.
+
+| Mic (`V` atau tombol mic) | Siapa yang mendengar |
+| --- | --- |
+| Off | tidak ada, mikrofon dilepas |
+| Nearby | anggota dalam jarak 50 m, makin jauh makin pelan (`NEAR` di `src/net/party.ts`) |
+| Whole party | semua anggota di mana pun |
+
+`Code.gs` hanya mempertemukan anggota. Posisi dan suara dikirim langsung antar pemain (WebRTC, terenkripsi), jadi anggota party bisa mengetahui alamat IP satu sama lain. Untuk menemukan alamat publiknya, game memakai server STUN Google.
+
+Sebagian jaringan seluler dan kantor memblokir koneksi langsung. Panel lalu menampilkan `Could not connect`. Solusinya server TURN, ditambahkan di `public/account.json`: `{ "api": "…", "ice": [{ "urls": "stun:stun.l.google.com:19302" }, { "urls": "turn:…", "username": "…", "credential": "…" }] }`. File itu publik, jadi pakai kredensial yang dibatasi kuotanya.
+
 ## Tes
 
 ```bash
@@ -156,5 +173,7 @@ npm run check
 Butuh Playwright. Menguji gerak, lompat, tabrakan, gua, jembatan, dermaga, renang, portal, peta, jurus kedua hero, tas, penanda arah, dan touch.
 
 `node tools/check/account.mjs <url>` menguji login, simpan, offline, dan keluar dengan `Code.gs` yang dijalankan di memori.
+
+`node tools/check/party.mjs <url>` menguji party dengan tiga browser: bertemu, saling melihat, suara 50 m, keluar.
 
 `node tools/check/views.mjs <url> <folder> <nama>` mengambil screenshot dari 4 titik tetap; tambahkan `TIME=1` untuk frame time, draw call, dan segitiga.

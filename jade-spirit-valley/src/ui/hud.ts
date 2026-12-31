@@ -9,7 +9,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, look: str
 };
 export const CLOSE = '<button class="close grid size-11 shrink-0 place-items-center rounded-full text-mist/80 hover:bg-mist/10 hover:text-mist" aria-label="Close"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 const FONT = 'ui-sans-serif, system-ui, Roboto, sans-serif';
-const MAP = 1024;
+const MAP = 1024, MATE = '#7df0b4';
 type Ctx = CanvasRenderingContext2D;
 
 interface Goal { n: string; x: number; z: number }
@@ -27,6 +27,8 @@ export class Hud {
   private goal?: Goal;
   /** small marks on the minimap: things to gather nearby */
   dots: { p: { x: number; z: number }; back: number }[] = [];
+  /** other members of the party */
+  mates: { p: { x: number; z: number }; mate: { name: string } }[] = [];
   /** places the player has been to; the others are dim on the world map */
   readonly unlocked = new Set<string>();
   private map: HTMLCanvasElement;
@@ -123,6 +125,10 @@ export class Hud {
     for (const p of this.hf.layout.portals) { g.beginPath(); g.arc(this.at(p[1], MAP), this.at(p[3], MAP), (w * 0.02) / scale, 0, 7); g.fill(); }
     g.fillStyle = '#ff8fbd';
     for (const d of this.dots) if (!d.back && Math.abs(d.p.x - x) < 120 && Math.abs(d.p.z - z) < 120) { g.beginPath(); g.arc(this.at(d.p.x, MAP), this.at(d.p.z, MAP), (w * 0.013) / scale, 0, 7); g.fill(); }
+    for (const { p } of this.mates) {
+      const far = Math.min(Math.hypot(p.x - x, p.z - z) / this.hf.layout.size * MAP * scale, w * 0.44), a = Math.atan2(p.x - x, z - p.z) + camYaw; // at the rim when further away
+      g.setTransform(1, 0, 0, 1, w / 2 + Math.sin(a) * far, w / 2 - Math.cos(a) * far); g.beginPath(); g.arc(0, 0, w * 0.034, 0, 7); g.fillStyle = MATE; g.strokeStyle = '#14201a'; g.lineWidth = w * 0.011; g.fill(); g.stroke();
+    }
     this.arrow(g, w / 2, w / 2, camYaw - heading, w / 176);
     this.compass(g, w, camYaw);
     this.lead(g, w, x, z, camYaw, scale);
@@ -186,6 +192,10 @@ export class Hud {
       if (taken.some(([a, b, c, d]) => box[0] < b && box[1] > a && box[2] < d && box[3] > c)) continue;
       g.fillStyle = this.unlocked.has(o.n) ? '#eef7f2' : '#a9bdb4';
       taken.push(box); g.strokeText(o.n, px, py); g.fillText(o.n, px, py);
+    }
+    for (const { p, mate } of this.mates) {
+      const px = this.at(p.x, n), py = this.at(p.z, n);
+      g.beginPath(); g.arc(px, py, 7 * k, 0, 7); g.fillStyle = MATE; g.stroke(); g.fill(); g.strokeText(mate.name, px, py - 13 * k); g.fillText(mate.name, px, py - 13 * k);
     }
     if (this.goal) {
       const gx = this.at(this.goal.x, n), gz = this.at(this.goal.z, n);

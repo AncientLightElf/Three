@@ -13,8 +13,11 @@ import { Spells } from './fx/spells';
 import { Inventory, loot, ITEMS, type Item } from './game/inventory';
 import { Actor } from './heroes/actor';
 import { elf } from './heroes/elf';
+import { Guests } from './heroes/guest';
 import { inosuke } from './heroes/inosuke';
 import { Stage, type Kit } from './heroes/kit';
+import { Party } from './net/party';
+import { PartyPanel } from './ui/party';
 import { accountForm } from './ui/account';
 import { Bag } from './ui/bag';
 import { Blossoms } from './world/blossoms';
@@ -105,7 +108,14 @@ async function boot() {
     hud.onZone = (n) => actors[hero].enter(n);
     hud.dots = blossoms.spots;
     const pause = (open: boolean) => { input.enabled = !open; if (open) document.exitPointerLock?.(); else input.lock(); };
-    hud.onMap = bag.onToggle = pause;
+    const party = new Party({
+      ask: (r) => account.meet(r), ice: () => account.ice, facing: () => orbit.yaw, sound,
+      pose: () => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, speed: player.motion.speed, vy: player.motion.vy, grounded: player.motion.grounded, swimming: player.motion.swimming, hero: KITS[hero].id, move: heroes[hero].move ?? '', moveTime: heroes[hero].moveTime }),
+    }), guests = new Guests(scene, assets, KITS, spells), company = new PartyPanel(party, account, () => player.p);
+    party.onNotice = (text) => hud.say(text);
+    hud.onMap = bag.onToggle = company.onToggle = pause;
+    input.onParty = () => company.toggle();
+    input.onVoice = () => void company.toggleVoice();
     input.onMap = () => hud.toggleMap();
     input.onBag = () => bag.toggle();
     input.onMute = () => hud.say(sound.toggle() ? 'Sound off' : 'Sound on');
@@ -162,6 +172,7 @@ async function boot() {
       spells.update(dt);
       player.apply(heroes[hero]);
       heroes[hero].update(dt, player.motion);
+      guests.update(dt, party.mates, player.p); hud.mates = [...guests.all.values()];
       if (input.enabled) checkPortals();
       if (player.atBorder && time > warned) { warned = time + 12; hud.say('This road leads on to the next region of the continent'); actors[hero].border(); }
       if (!free) orbit.update(dt, input, player.eye, player.motion.speed);
@@ -177,6 +188,7 @@ async function boot() {
       scene.environmentIntensity *= 1 + 1.2 * peak.presence; // open sky on every side
       sound.update(dt, player.p, orbit.yaw, day.hours, time, player.motion);
       pipe.exposure = day.exposure * (1 + 0.55 * caveK(c)) * (1 + 0.12 * peak.presence);
+      company.label(guests, camera);
       hud.update(player.p.x, player.p.z, player.yaw, orbit.yaw, day.label, day.hours, rate > 1);
     };
     const caveK = (p: THREE.Vector3) => { const k = G.uCave.value; return 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z), k.w * 0.5, k.w); };
@@ -219,15 +231,15 @@ async function boot() {
       if (place && h >= 0) { hero = h; show(); }
       if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };
-    const describe = accountForm(account, () => { items.restore(); hud.unlocked.clear(); start(); account.signOut(); });
+    const describe = accountForm(account, () => { items.restore(); hud.unlocked.clear(); start(); party.leave(); account.signOut(); });
     status.textContent = 'Opening your account…';
     await Promise.race([opened, new Promise((r) => setTimeout(r, 12000))]);
-    restore(true); describe();
-    account.onChange = () => { restore(!document.body.classList.contains('playing')); describe(); };
+    restore(true); describe(); company.draw();
+    account.onChange = () => { restore(!document.body.classList.contains('playing')); describe(); if (account.name === undefined) party.leave(); company.draw(); };
     addEventListener('visibilitychange', () => { if (document.hidden && document.body.classList.contains('playing')) void account.save(snapshot()); });
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
-      Object.assign(window, { game: { player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
+      Object.assign(window, { game: { party, guests, company, player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
       intro.classList.add('away'); document.body.classList.add('playing'); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';

@@ -16,6 +16,8 @@ export class Input {
   onFast?: () => void;
   onMute?: () => void;
   onBag?: () => void;
+  onParty?: () => void;
+  onVoice?: () => void;
   onAct?: (what: Act) => void;
   private look = { x: 0, y: 0 };
   private jump = false;
@@ -33,6 +35,8 @@ export class Input {
         if (e.code === 'KeyN') this.onMute?.();
         if (e.code === 'KeyT') this.onFast?.();
         if (e.code === 'KeyB' || e.code === 'KeyI') this.onBag?.();
+        if (e.code === 'KeyP') this.onParty?.();
+        if (e.code === 'KeyV') this.onVoice?.();
         if (e.code in ACTS) this.onAct?.(ACTS[e.code]);
       }
       this.keys.add(e.code);

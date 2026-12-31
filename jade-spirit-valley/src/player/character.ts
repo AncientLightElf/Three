@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/assets';
 import { Face } from './face';
 
@@ -22,29 +23,35 @@ export class Character {
   private old: { a: THREE.AnimationAction; w: number }[] = [];
   private blend = 0;
   face?: Face;
+  private own?: THREE.Material;
 
-  static async load(assets: Assets, name: string) {
-    const c = new Character(), g = await assets.model(`heroes/${name}/${name}`);
-    g.scene.traverse((o) => {
+  /** `copy`: another body of a hero that is already in use */
+  static async load(assets: Assets, name: string, copy = false) {
+    const c = new Character(), { scene: model, animations } = await assets.model(`heroes/${name}/${name}`), scene = copy ? clone(model) : model;
+    scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
       const m = o.material as THREE.MeshStandardMaterial;
       m.metalness = Math.min(m.metalness, 0.4); m.envMapIntensity = 0.9;
     });
-    const face = g.scene.getObjectByName('Face');
+    const face = scene.getObjectByName('Face');
+    if (face instanceof THREE.Mesh && copy) c.own = face.material = (face.material as THREE.Material).clone();
     if (face instanceof THREE.Mesh) c.face = new Face(face);
-    c.root.add(g.scene);
-    c.mixer = new THREE.AnimationMixer(g.scene);
+    c.root.add(scene);
+    c.mixer = new THREE.AnimationMixer(scene);
     for (const n of NAMES) {
-      const clip = g.animations.find((a) => a.name === n);
+      const clip = animations.find((a) => a.name === n);
       if (!clip) throw new Error(`${name}: clip "${n}" missing`);
       const a = (c.act[n] = c.mixer.clipAction(clip));
       if (n === 'jump' || n === 'land') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
       a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0);
     }
-    for (const clip of g.animations) if (!(NAMES as string[]).includes(clip.name)) c.moves.set(clip.name, c.mixer.clipAction(clip));
+    for (const clip of animations) if (!(NAMES as string[]).includes(clip.name)) c.moves.set(clip.name, c.mixer.clipAction(clip));
     return c;
   }
+
+  /** geometry and textures stay: they are shared by every body of the hero */
+  dispose() { this.mixer.stopAllAction(); this.own?.dispose(); this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); }); }
 
   can(name: string) { return this.moves.has(name); }
   get move() { return this.cur?.getClip().name; }

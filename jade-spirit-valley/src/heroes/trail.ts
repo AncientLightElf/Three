@@ -32,6 +32,8 @@ export class Trail {
     this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
 
+  dispose() { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+
   update(dt: number, on: boolean) {
     this.level.value += ((on ? 1 : 0) - this.level.value) * (1 - Math.exp(-dt * (on ? 12 : 7)));
     if (this.level.value < 0.01) { this.mesh.visible = false; this.past.length = 0; return; }

@@ -34,8 +34,8 @@ function doPost(e) {
   let out;
   try {
     const text = e.postData.contents;
-    if (text.length > 12000) throw new Refusal('bad_request');
-    const q = JSON.parse(text), acts = { register, login, load, save }, act = Object.hasOwn(acts, q?.do) && acts[q.do];
+    if (text.length > 40000) throw new Refusal('bad_request');
+    const q = JSON.parse(text), acts = { register, login, load, save, party }, act = Object.hasOwn(acts, q?.do) && acts[q.do];
     if (!act) throw new Refusal('bad_request');
     out = act(q);
   } catch (err) {
@@ -90,6 +90,44 @@ function save({ token, state }) {
     p.set({ MapLocations: c.at.join(', '), UnlockMap: [...known].join(', '), LockMap: names.filter((n) => !known.has(n)).join(', '), Items: JSON.stringify(c.items), Hero: c.hero });
   });
   return { ok: true };
+}
+
+const SEATS = 4, GONE = 45000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/**
+ * Introduces the members of a party to each other, nothing more: positions and voices never come here.
+ * `tab`: one visit of a player; `mail`: connection details for other members, by their tab. Every member asks again within GONE ms.
+ */
+function party({ token, tab, code, again, leave, mail }) {
+  const id = session(token), cache = CacheService.getScriptCache(), now = Date.now(), letters = Object.entries(mail ?? {});
+  if (!/^[0-9a-f]{16}$/.test(tab) || !/^([A-Z2-9]{6})?$/.test(code ?? '') || letters.length >= SEATS || letters.some(([, v]) => typeof v !== 'string' || v.length > 7000)) throw new Refusal('bad_request');
+  return locked(() => {
+    const guesses = `guess ${id}`;
+    if (!again && Number(cache.get(guesses) ?? 0) >= 20) throw new Refusal('wait');
+    const fresh = !code;
+    if (fresh && count(`parties ${id}`, 3600) > 30) throw new Refusal('wait');
+    if (fresh) do code = [...Utilities.computeHmacSha256Signature(Utilities.getUuid(), prop('SECRET'))].slice(0, 6).map((b) => LETTERS[b & 31]).join(''); while (cache.get(`party ${code}`));
+    const key = `party ${code}`, kept = cache.get(key);
+    if (!kept && !fresh && !again && !leave) { count(guesses, 600); throw new Refusal('no_party'); }
+    let all = JSON.parse(kept ?? '[]').filter((m) => now - m.seen < GONE || m.tab === tab);
+    if (again && !leave && all.some((m) => m.id === id && m.tab !== tab)) throw new Refusal('moved');
+    if (leave) all = all.filter((m) => m.id !== id || m.tab !== tab);
+    else {
+      all = all.filter((m) => m.id !== id || m.tab === tab); // the same player on another device gives up the seat
+      let me = all.find((m) => m.id === id);
+      if (!me) {
+        if (all.length >= SEATS) throw new Refusal('full');
+        const p = player(id);
+        if (!p) throw new Refusal('signed_out');
+        all.push((me = { id, tab, name: String(p.get('Uname')), mail: [] }));
+      }
+      letters.forEach(([to, data]) => { const m = all.find((o) => o.tab === to && o !== me); if (m) m.mail = [...m.mail.filter((o) => o.from !== tab), { from: tab, data }]; });
+      const got = me.mail; me.mail = []; me.seen = now;
+      cache.put(key, JSON.stringify(all), 600);
+      return { code, members: all.map((m) => ({ tab: m.tab, name: m.name })), mail: got };
+    }
+    if (all.length) cache.put(key, JSON.stringify(all), 600); else cache.remove(key);
+    return { ok: true };
+  });
 }
 
 function enter(id) {
