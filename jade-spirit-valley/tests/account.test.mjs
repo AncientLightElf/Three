@@ -72,4 +72,9 @@ test('setup keeps the columns of the owner, and they may be moved', () => {
   assert.deepEqual(s.post({ do: 'save', token, state }), { ok: true }); assert.equal(s.post({ do: 'load', token }).player.at.x, 12.35);
 });
 
+test('columns the game can do without may be removed', () => {
+  const s = appsScript(); for (const c of ['Gold', 'Friends', 'PayEquipt', 'Email']) s.rows[0][s.rows[0].indexOf(c)] = `old ${c}`;
+  const { token, player } = signIn(s); assert.equal(player.stats.gold, 0); assert.deepEqual(s.post({ do: 'save', token, state }), { ok: true });
+});
+
 test('a missing column stops writes', () => { const s = appsScript(), { token } = signIn(s), before = JSON.stringify(s.rows[1]); s.rows[0][s.rows[0].indexOf('Hero')] = 'x'; assert.equal(s.post({ do: 'save', token, state }).error, 'failed'); assert.equal(JSON.stringify(s.rows[1]), before); });

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#09100d" />
+    <meta name="theme-color" content="#0f302c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Xian Xia" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,52 +15,63 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="view" tabindex="0" aria-label="Xian Xia 3D world"></canvas>
-    <div id="intro">
-      <h1>Xian Xia</h1>
-      <div id="bar"><i></i></div>
-      <p id="status" role="status">Loading the world…</p>
-      <div id="start">
-        <button id="enter" hidden>Enter the world</button>
-        <div id="account" hidden><button type="button" id="login">Log in</button><button type="button" id="register">Register</button><button type="button" id="logout">Log out</button><span></span></div>
+    <canvas id="view" class="fixed inset-0 size-full touch-none outline-none" tabindex="0" aria-label="Xian Xia 3D world"></canvas>
+    <div id="intro" class="fixed inset-0 z-20 flex flex-col justify-between gap-4 overflow-y-auto bg-jade bg-[linear-gradient(to_top,rgb(8_28_26/.94),rgb(8_28_26/.55)_42%,transparent_72%),url(/assets/ui/loading.webp)] bg-cover bg-[position:50%_40%] pt-[calc(var(--t)+1rem)] pr-[calc(var(--r)+1rem)] pb-[calc(var(--b)+.5rem)] pl-[calc(var(--l)+1rem)] transition-[opacity,visibility] duration-700 motion-reduce:transition-none sm:px-14 short:px-10 [&.away]:pointer-events-none [&.away]:invisible [&.away]:opacity-0">
+      <h1 class="text-7xl font-extrabold tracking-tighter text-balance text-white drop-shadow-[0_2px_18px_rgb(8_28_26/.55)] sm:text-8xl short:text-6xl">Xian Xia</h1>
+      <div class="flex flex-col gap-4 short:gap-3">
+        <div class="flex max-w-md flex-col gap-2">
+          <p id="status" class="text-mist/90" role="status">Loading the world…</p>
+          <div id="bar" class="h-1.5 overflow-hidden rounded-full bg-mist/20"><i class="block h-full w-0 rounded-full bg-celadon transition-[width] motion-reduce:transition-none"></i></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="enter" class="btn-main min-h-13 px-7 text-lg" hidden>Enter the world</button>
+          <div id="account" class="flex flex-wrap items-center gap-3" hidden><button type="button" id="login" class="btn">Log in</button><button type="button" id="register" class="btn">Register</button><span class="font-medium"></span><button type="button" id="logout" class="btn">Log out</button></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm short:gap-x-4">
+          <fieldset id="graphics" class="flex items-center gap-3"><legend class="float-left mr-3 text-mist/80">Graphics</legend>
+            <div class="chip flex rounded-xl p-1">
+            <label class="contents"><input type="radio" name="quality" value="low" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Low</span></label>
+            <label class="contents"><input type="radio" name="quality" value="medium" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Medium</span></label>
+            <label class="contents"><input type="radio" name="quality" value="high" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">High</span></label>
+            <label class="contents"><input type="radio" name="quality" value="ultra" class="peer sr-only" /><span class="grid min-h-9 place-items-center rounded-lg px-3 text-sm font-medium text-mist/80 peer-checked:bg-celadon peer-checked:text-jade peer-focus-visible:outline-2 peer-focus-visible:outline-celadon">Ultra</span></label>
+            </div>
+          </fieldset>
+          <nav id="downloads" class="flex items-center gap-2" aria-label="Download the game">
+            <span class="mr-1 text-mist/80">Download</span>
+            <a data-os="android" class="btn min-h-10" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/xian-xia.apk">Android</a>
+            <button type="button" data-os="ios" id="ios" class="btn min-h-10">iPhone</button>
+          </nav>
+          <button type="button" id="licences" class="min-h-10 text-mist/70 underline underline-offset-4 hover:text-mist">Licences</button>
+        </div>
       </div>
-      <label id="graphics">Graphics:
-        <select>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="ultra">Ultra</option>
-        </select>
-      </label>
-      <nav id="downloads" aria-label="Download the game">
-        <span>Download:</span>
-        <a data-os="android" href="https://github.com/AncientLightElf/Three/releases/download/unduhan/xian-xia.apk">Android</a>
-        <button type="button" data-os="ios" id="ios">iPhone</button>
-      </nav>
-      <details><summary>Licences</summary>Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</details>
     </div>
-    <dialog id="account-form" aria-labelledby="account-title">
-      <form>
-        <h2 id="account-title"></h2>
-        <label>Username <input name="uname" required minlength="3" maxlength="16" pattern="[A-Za-z][A-Za-z0-9_]*" title="Letters, digits and _, starting with a letter" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
-        <label>Password <input name="password" type="password" required minlength="8" maxlength="100" /></label>
-        <label class="new">Email (optional) <input name="email" type="email" maxlength="120" autocomplete="email" /></label>
-        <label class="new">Birthday (optional) <input name="birthday" type="date" min="1900-01-01" autocomplete="bday" /></label>
-        <p role="alert"></p>
-        <div><button type="submit"></button><button type="button" class="cancel">Cancel</button></div>
+    <dialog id="account-form" class="sheet m-auto max-h-[94dvh] w-[min(30rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="account-title">
+      <form class="grid grid-cols-2 gap-x-4 gap-y-3 narrow:grid-cols-1">
+        <h2 id="account-title" class="col-span-full text-2xl font-bold tracking-tight"></h2>
+        <label class="grid gap-1 text-sm text-mist/80">Username <input class="field" name="uname" required minlength="3" maxlength="16" pattern="[A-Za-z][A-Za-z0-9_]*" title="Letters, digits and _, starting with a letter" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+        <label class="grid gap-1 text-sm text-mist/80">Password <input class="field" name="password" type="password" required minlength="8" maxlength="100" /></label>
+        <label class="new grid gap-1 text-sm text-mist/80">Email (optional) <input class="field" name="email" type="email" maxlength="120" autocomplete="email" /></label>
+        <label class="new grid gap-1 text-sm text-mist/80">Birthday (optional) <input class="field" name="birthday" type="date" min="1900-01-01" autocomplete="bday" /></label>
+        <p role="alert" class="col-span-full rounded-xl bg-cinnabar/25 px-3 py-2 text-sm empty:hidden"></p>
+        <div class="col-span-full mt-1 flex gap-3"><button type="submit" class="btn-main grow"></button><button type="button" class="cancel btn">Cancel</button></div>
       </form>
     </dialog>
-    <dialog id="ios-help" aria-labelledby="ios-title">
-      <h2 id="ios-title">Install on iPhone or iPad</h2>
-      <ol>
+    <dialog id="ios-help" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="ios-title">
+      <h2 id="ios-title" class="text-2xl font-bold tracking-tight">Install on iPhone or iPad</h2>
+      <ol class="my-4 grid list-decimal gap-2 pl-5 marker:text-celadon [&_b]:text-celadon">
         <li>Open this page in Safari.</li>
         <li>Tap <b>Share</b>. If you do not see it, tap <b>•••</b> first.</li>
         <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
         <li>Open it from its icon and enter the world once. After that it also works offline.</li>
       </ol>
-      <form method="dialog"><button>Got it</button></form>
+      <form method="dialog"><button class="btn-main w-full">Got it</button></form>
     </dialog>
-    <pre id="debug" hidden></pre>
+    <dialog id="credits" class="sheet m-auto max-h-[94dvh] w-[min(28rem,92vw)] overflow-auto p-6 backdrop:bg-black/60 short:p-5" aria-labelledby="credits-title">
+      <h2 id="credits-title" class="text-2xl font-bold tracking-tight">Licences</h2>
+      <p class="my-4">Characters: “FENWILLOW” by Atahan3D and “Inosuke free fire original rig” by rocklee.ff, Sketchfab, <a class="text-celadon underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified. Voice: VOICEVOX:九州そら.</p>
+      <form method="dialog"><button class="btn-main w-full">Close</button></form>
+    </dialog>
+    <pre id="debug" class="fixed top-2.5 left-2.5 z-10 bg-black/50 px-2.5 py-2 font-mono text-xs" hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

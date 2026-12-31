@@ -63,6 +63,7 @@ src/
   fx/                spells.ts: semua efek dalam 2 draw call
   game/              inventory
   player/            character (animasi), player (fisika), camera, face, voice
+  style.css          Tailwind CSS 4: warna, varian, dan komponen UI bersama
   ui/                minimap, kompas, peta, jam, menu portal, tas
 public/assets/
   heroes/elf/        elf.glb, elf_voice.mp3, elf_lines.json (teks Jepang, romaji, Inggris)
@@ -130,7 +131,7 @@ Game tidak menyentuh spreadsheet, hanya bicara dengan `server/Code.gs` (Google A
 
 1. **Spreadsheet → Share → General access: Restricted.** Script tetap bisa menulis karena berjalan sebagai pemilik sheet.
 2. Spreadsheet → **Extensions → Apps Script**, tempel isi `server/Code.gs`, simpan.
-3. Pilih fungsi `setup`, tekan **Run** sekali, beri izin. Kolom yang sudah ada di tab `Db_` dipakai apa adanya; yang kurang (`HP`, `MP`, `Hungry Status`, `Thirsty Status`, `LockMap`, `Items`, `Hero`) ditambah di kanan. Urutan kolom boleh diubah, judulnya jangan.
+3. Pilih fungsi `setup`, tekan **Run** sekali, beri izin. Kolom di tab `Db_` dicari lewat judulnya, jadi urutannya bebas dan boleh ditambah. Yang wajib ada: `UID`, `Uname`, `Upassword`, `LastLogin`, `MapLocations`, `UnlockMap`, `HP`, `MP`, `Hungry Status`, `Thirsty Status`, `LockMap`, `Items`, `Hero`; yang kurang ditambah otomatis di kanan.
 4. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Salin URL yang berakhiran `/exec`; kalau dibuka di browser harus tampil `Xian Xia account server is running.`
 5. Isi `public/account.json`: `{ "api": "https://script.google.com/macros/s/…/exec" }`. URL ini bukan rahasia.
 

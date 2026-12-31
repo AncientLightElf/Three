@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 export function appsScript() {
-  const rows = [['UID', 'Uname', 'Upassword', 'birthday', 'Email', 'LastLogin', 'MapLocations', 'Equipment', 'Mounth', 'Pet', 'UnlockMap', 'TitleQuest', 'PointQuest', 'Lv', 'Exp', 'Gold', 'PayEquipt', 'PK', 'StarJail', 'FinishJail', 'TotalMati']], cache = new Map(), props = new Map();
+  const rows = [['UID', 'Uname', 'Upassword', 'birthday', 'Email', 'LastLogin', 'MapLocations', 'Equipment', 'Mounth', 'Pet', 'UnlockMap', 'TitleQuest', 'PointQuest', 'Lv', 'Exp', 'Gold', 'PayEquipt', 'PK', 'death_On_PK', 'Jail_start', 'TotalDeath', 'Friends']], cache = new Map(), props = new Map();
   const cell = (r, c) => rows[r - 1]?.[c - 1] ?? '', put = (r, c, v) => { while (rows.length < r) rows.push([]); rows[r - 1][c - 1] = v; };
   const range = (r, c, h = 1, w = 1) => {
     const o = {

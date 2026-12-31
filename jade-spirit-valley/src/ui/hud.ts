@@ -1,12 +1,14 @@
 import type { Heightfield } from '../world/heightfield';
 import { NAME, PEAK } from '../world/qingyun';
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, html = '') => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, look: string, html = '') => {
   const e = document.createElement(tag);
-  e.id = id; e.innerHTML = html;
+  e.id = id; e.className = look; e.innerHTML = html;
   document.body.append(e);
   return e;
 };
+export const CLOSE = '<button class="close grid size-11 shrink-0 place-items-center rounded-full text-mist/80 hover:bg-mist/10 hover:text-mist" aria-label="Close"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+const FONT = 'ui-sans-serif, system-ui, Roboto, sans-serif';
 const MAP = 1024;
 type Ctx = CanvasRenderingContext2D;
 
@@ -14,14 +16,14 @@ interface Goal { n: string; x: number; z: number }
 
 /** Minimap with compass, world map, waypoint, clock, place names, item timers and the portal menu. */
 export class Hud {
-  private mini = el('canvas', 'minimap');
-  private clock = el('button', 'clock', '<i></i><span></span>');
-  private place = el('p', 'place');
-  private world = el('div', 'world', '<canvas></canvas><p>Tap the map to set a waypoint</p><button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
-  private menu = el('div', 'portal', '<h2>Portal</h2><ul></ul><button>Stay here</button>');
-  private fade = el('div', 'fade');
-  private guide = el('button', 'guide', '<svg viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span></span><b></b>');
-  private timers = el('div', 'buffs');
+  private mini = el('canvas', 'minimap', 'fixed top-(--t) right-(--r) size-44 cursor-pointer rounded-full shadow-lg shadow-black/40 ring-2 ring-mist/70 small:size-[118px] idle:invisible');
+  private clock = el('button', 'clock', 'chip group fixed top-[calc(var(--t)+184px)] right-[calc(var(--r)+88px)] flex min-h-9 translate-x-1/2 items-center gap-2 rounded-full px-3.5 text-sm font-semibold tabular-nums small:top-[calc(var(--t)+124px)] small:right-[calc(var(--r)+59px)] idle:invisible [&.fast]:bg-celadon [&.fast]:text-jade', '<i class="size-3 rounded-full bg-gold group-[.night]:bg-transparent group-[.night]:shadow-[inset_-3px_-2px_0_1px_#cfe0f5]"></i><span></span>');
+  private place = el('p', 'place', 'pointer-events-none fixed top-[15%] left-1/2 -translate-x-1/2 text-4xl font-bold tracking-tight whitespace-nowrap text-white opacity-0 drop-shadow-[0_2px_8px_rgb(0_0_0/.7)] small:text-2xl idle:invisible [&.show]:animate-place');
+  private world = el('div', 'world', 'veil hidden place-content-center [&.open]:grid', `<canvas class="size-[min(92vmin,900px)] cursor-crosshair rounded-3xl shadow-2xl shadow-black/60 ring-1 ring-mist/30"></canvas><p class="chip absolute bottom-(--b) left-(--l) max-w-40 rounded-xl px-3 py-2 text-sm">Tap the map to set a waypoint</p><div class="chip absolute top-(--t) right-(--r) rounded-full">${CLOSE}</div>`);
+  private menu = el('div', 'portal', 'veil hidden place-items-center [&.open]:grid', '<section class="sheet grid max-h-[94dvh] w-[min(36rem,94vw)] gap-4 overflow-auto p-6 short:gap-3 short:p-5"><h2 class="text-2xl font-bold tracking-tight">Travel to</h2><ul class="grid grid-cols-2 gap-2"></ul><button class="stay btn">Stay here</button></section>');
+  private fade = el('div', 'fade', 'pointer-events-none fixed inset-0 z-20 bg-[#cdf6ff] opacity-0 transition-opacity duration-400 [&.on]:opacity-100');
+  private guide = el('button', 'guide', 'chip fixed top-(--t) left-1/2 hidden min-h-9 -translate-x-1/2 items-center gap-2 rounded-full pr-4 pl-2.5 text-sm font-semibold whitespace-nowrap tabular-nums narrow:left-(--l) narrow:max-w-[calc(100vw-210px)] narrow:translate-x-0 idle:invisible [&.on]:flex', '<svg class="size-5 shrink-0 fill-gold" viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span class="truncate"></span><b class="font-medium text-celadon"></b>');
+  private timers = el('div', 'buffs', 'pointer-events-none fixed top-(--t) left-(--l) flex flex-col items-start gap-1.5 text-sm font-medium tabular-nums narrow:top-[calc(var(--t)+48px)] idle:invisible');
   private goal?: Goal;
   /** small marks on the minimap: things to gather nearby */
   dots: { p: { x: number; z: number }; back: number }[] = [];
@@ -106,8 +108,9 @@ export class Hud {
 
   /** remaining seconds of each active item */
   buffs(list: { name: string; left: number }[]) {
-    const text = list.map((b) => `${b.name} ${Math.ceil(b.left)}s`).join('\n');
-    if (this.timers.textContent !== text) this.timers.textContent = text;
+    const text = list.map((b) => `${b.name} ${Math.ceil(b.left)}s`);
+    if (text.join('') === this.timers.textContent) return;
+    this.timers.replaceChildren(...text.map((t) => { const s = document.createElement('span'); s.className = 'chip rounded-full px-3 py-1'; s.textContent = t; return s; }));
   }
 
   update(x: number, z: number, heading: number, camYaw: number, time: string, hours: number, fast: boolean) {
@@ -141,7 +144,7 @@ export class Hud {
   private arrow(g: Ctx, x: number, y: number, a: number, s: number) {
     g.setTransform(1, 0, 0, 1, x, y); g.rotate(Math.PI + a); g.scale(s, s);
     g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3.6); g.lineTo(-6, 7); g.closePath();
-    g.fillStyle = '#fff4d8'; g.strokeStyle = '#14201a'; g.lineWidth = 1.6; g.fill(); g.stroke();
+    g.fillStyle = '#eef7f2'; g.strokeStyle = '#14201a'; g.lineWidth = 1.6; g.fill(); g.stroke();
   }
 
   /** N E S W around the rim; north is up on the world map */
@@ -150,7 +153,7 @@ export class Hud {
     g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * s; g.strokeStyle = 'rgb(12 20 16 / .85)';
     'NESW'.split('').forEach((c, i) => {
       const a = yaw + (i * Math.PI) / 2, x = w / 2 + Math.sin(a) * r, y = w / 2 - Math.cos(a) * r;
-      g.font = `${i ? 600 : 700} ${(i ? 15 : 20) * s}px Georgia, serif`; g.fillStyle = i ? '#fff4d8' : '#ff7a5c'; g.strokeText(c, x, y); g.fillText(c, x, y);
+      g.font = `${i ? 600 : 700} ${(i ? 15 : 20) * s}px ${FONT}`; g.fillStyle = i ? '#eef7f2' : '#ff7d66'; g.strokeText(c, x, y); g.fillText(c, x, y);
     });
   }
 
@@ -161,7 +164,7 @@ export class Hud {
     const dx = this.goal.x - x, dz = this.goal.z - z, far = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) + yaw, r = Math.min((far / this.hf.layout.size) * MAP * scale, w * 0.35), s = w / 176;
     if (far < 14) { this.say(`Arrived: ${this.goal.n}`); this.goal = undefined; return; }
     g.setTransform(1, 0, 0, 1, w / 2 + Math.sin(a) * r, w / 2 - Math.cos(a) * r); g.rotate(a); g.scale(s, s);
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 5); g.lineTo(-7, 5); g.closePath(); g.fillStyle = '#ffd257'; g.strokeStyle = '#14201a'; g.lineWidth = 2; g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 5); g.lineTo(-7, 5); g.closePath(); g.fillStyle = '#ffce5c'; g.strokeStyle = '#14201a'; g.lineWidth = 2; g.fill(); g.stroke();
     const [icon, name, away] = this.guide.children as unknown as [SVGElement, HTMLElement, HTMLElement], text = far < 1000 ? `${Math.round(far / 5) * 5} m` : `${(far / 1000).toFixed(1)} km`;
     icon.style.rotate = `${a}rad`;
     if (name.textContent !== this.goal.n) name.textContent = this.goal.n;
@@ -175,22 +178,22 @@ export class Hud {
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.map, 0, 0, n, n);
     g.strokeStyle = 'rgb(12 20 16 / .8)'; g.lineJoin = 'round'; g.lineWidth = 1.5 * k; g.fillStyle = '#66e6ff';
     for (const p of this.hf.layout.portals) { g.beginPath(); g.arc(this.at(p[1], n), this.at(p[3], n), 5 * k, 0, 7); g.fill(); g.stroke(); }
-    g.font = `${17 * k}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 4 * k; g.fillStyle = '#fff4d8';
+    g.font = `600 ${16 * k}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 4 * k; g.fillStyle = '#eef7f2';
     const taken: number[][] = [];
     for (const o of new Map(this.zones.map((v) => [v.n, v])).values()) {
       const px = Math.min(n - 90 * k, Math.max(90 * k, this.at(o.x, n))), here = this.goal && Math.hypot(o.x - this.goal.x, o.z - this.goal.z) < 90, py = this.at(o.z, n) + (here ? 22 : -14) * k;
       const w = g.measureText(o.n).width / 2, box = [px - w, px + w, py - 15 * k, py + 4 * k];
       if (taken.some(([a, b, c, d]) => box[0] < b && box[1] > a && box[2] < d && box[3] > c)) continue;
-      g.fillStyle = this.unlocked.has(o.n) ? '#fff4d8' : '#a3ab9c';
+      g.fillStyle = this.unlocked.has(o.n) ? '#eef7f2' : '#a9bdb4';
       taken.push(box); g.strokeText(o.n, px, py); g.fillText(o.n, px, py);
     }
     if (this.goal) {
       const gx = this.at(this.goal.x, n), gz = this.at(this.goal.z, n);
-      g.setLineDash([7 * k, 7 * k]); g.strokeStyle = '#ffd257'; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(this.at(x, n), this.at(z, n)); g.lineTo(gx, gz); g.stroke(); g.setLineDash([]);
-      g.fillStyle = '#ffd257'; g.strokeStyle = '#14201a'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(gx, gz); g.arc(gx, gz - 17 * k, 9 * k, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke();
+      g.setLineDash([7 * k, 7 * k]); g.strokeStyle = '#ffce5c'; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(this.at(x, n), this.at(z, n)); g.lineTo(gx, gz); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#ffce5c'; g.strokeStyle = '#14201a'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(gx, gz); g.arc(gx, gz - 17 * k, 9 * k, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke();
     }
-    g.font = `700 ${24 * k}px Georgia, serif`; g.lineWidth = 5 * k; g.strokeStyle = 'rgb(12 20 16 / .85)'; g.textBaseline = 'middle';
-    ([['N', n / 2, 20 * k], ['S', n / 2, n - 20 * k], ['W', 20 * k, n / 2], ['E', n - 20 * k, n / 2]] as const).forEach(([c, px, py], i) => { g.fillStyle = i ? '#fff4d8' : '#ff7a5c'; g.strokeText(c, px, py); g.fillText(c, px, py); });
+    g.font = `700 ${24 * k}px ${FONT}`; g.lineWidth = 5 * k; g.strokeStyle = 'rgb(12 20 16 / .85)'; g.textBaseline = 'middle';
+    ([['N', n / 2, 20 * k], ['S', n / 2, n - 20 * k], ['W', 20 * k, n / 2], ['E', n - 20 * k, n / 2]] as const).forEach(([c, px, py], i) => { g.fillStyle = i ? '#eef7f2' : '#ff7d66'; g.strokeText(c, px, py); g.fillText(c, px, py); });
     this.arrow(g, this.at(x, n), this.at(z, n), -heading, 1.5 * k);
   }
 
@@ -200,11 +203,11 @@ export class Hud {
     ul.replaceChildren(...this.hf.layout.portals.flatMap((p, i) => {
       if (i === from) return [];
       const li = document.createElement('li'), b = document.createElement('button');
-      b.textContent = p[0]; b.onclick = () => end(() => go(i));
+      b.className = 'btn w-full justify-start px-4 text-left'; b.textContent = p[0]; b.onclick = () => end(() => go(i));
       li.append(b);
       return [li];
     }));
-    this.menu.querySelector<HTMLButtonElement>(':scope > button')!.onclick = () => end(close);
+    this.menu.querySelector<HTMLButtonElement>('.stay')!.onclick = () => end(close);
     this.menu.classList.add('open');
     ul.querySelector('button')?.focus({ preventScroll: true });
   }

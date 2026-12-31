@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import tailwind from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 /** content hash of every file, read by public/sw.js */
@@ -20,6 +21,6 @@ function fileList(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [fileList()],
+  plugins: [tailwind(), fileList()],
   build: { target: 'es2022', chunkSizeWarningLimit: 1200, assetsInlineLimit: 0 },
 });

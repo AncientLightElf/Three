@@ -48,7 +48,7 @@ export class Input {
   /** entries of the emote menu for the current hero */
   menu(list: [label: string, act: Act][]) {
     const box = document.querySelector<HTMLElement>('#moods');
-    box?.replaceChildren(...list.map(([label, act]) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => { this.closeMenu?.(); if (this.enabled) this.onAct?.(act); }); return b; }));
+    box?.replaceChildren(...list.map(([label, act]) => { const b = document.createElement('button'); b.className = 'chip min-h-11 rounded-2xl px-4 text-sm font-semibold active:bg-pine'; b.textContent = label; b.addEventListener('click', () => { this.closeMenu?.(); if (this.enabled) this.onAct?.(act); }); return b; }));
   }
   private closeMenu?: () => void;
 
@@ -92,14 +92,14 @@ export class Input {
   private bindTouch() {
     document.body.classList.add('touch');
     const ui = document.createElement('div');
-    ui.id = 'touch';
-    ui.innerHTML = `<div id="stick" hidden><i></i></div>
-      <button id="t-hit" aria-label="Attack"><svg viewBox="0 0 24 24"><path d="M20 4l-1 5-9 9-3-3 9-9zM5 13l6 6M7.5 16.5L4 20"/></svg></button>
-      <button id="t-jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M6 12l6-6 6 6M6 18l6-6 6 6"/></svg></button>
-      <button id="t-art" aria-label="Spirit art"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 0 0 9M12 7.4v.2M12 16.4v.2"/></svg></button>
-      <button id="t-mood" aria-label="Emotes" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9 9 9 0 0 1-9 9zM8 14c1 2 2.4 3 4 3s3-1 4-3M8.5 9.5v.5M15.5 9.5v.5"/></svg></button>
-      <button id="t-swap" aria-label="Switch hero"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-      <div id="moods" hidden></div>`;
+    ui.id = 'touch'; ui.className = 'pointer-events-none fixed inset-0 idle:invisible';
+    ui.innerHTML = `<div id="stick" class="absolute -m-14 size-28 rounded-full bg-jade/30 ring-2 ring-mist/50 ring-inset [&.sprint]:ring-celadon" hidden><i class="absolute inset-8 rounded-full bg-mist/80"></i></div>
+      <button id="t-hit" class="pad right-(--r) bottom-(--b) size-[84px] bg-cinnabar/90 text-white ring-white/40" aria-label="Attack"><svg class="icon size-11" viewBox="0 0 24 24"><path d="M20 4l-1 5-9 9-3-3 9-9zM5 13l6 6M7.5 16.5L4 20"/></svg></button>
+      <button id="t-jump" class="pad right-[calc(var(--r)+16px)] bottom-[calc(var(--b)+94px)] size-[52px]" aria-label="Jump"><svg class="icon size-7" viewBox="0 0 24 24"><path d="M6 12l6-6 6 6M6 18l6-6 6 6"/></svg></button>
+      <button id="t-art" class="pad right-[calc(var(--r)+96px)] bottom-(--b) size-[58px]" aria-label="Spirit art"><svg class="icon size-8" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 0 0 9M12 7.4v.2M12 16.4v.2"/></svg></button>
+      <button id="t-mood" class="pad right-[calc(var(--r)+90px)] bottom-[calc(var(--b)+70px)]" aria-label="Emotes" aria-expanded="false"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9 9 9 0 0 1-9 9zM8 14c1 2 2.4 3 4 3s3-1 4-3M8.5 9.5v.5M15.5 9.5v.5"/></svg></button>
+      <button id="t-swap" class="pad right-[calc(var(--r)+162px)] bottom-(--b)" aria-label="Switch hero"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+      <div id="moods" class="pointer-events-auto absolute right-(--r) bottom-[calc(var(--b)+156px)] grid grid-cols-2 gap-2 short:right-[calc(var(--r)+218px)] short:bottom-(--b)" hidden></div>`;
     document.body.append(ui);
     const stick = ui.querySelector<HTMLElement>('#stick')!;
     const knob = stick.querySelector('i')!;

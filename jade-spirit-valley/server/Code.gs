@@ -9,13 +9,15 @@ const DAYS = 90, NAME = /^[A-Za-z][A-Za-z0-9_]{2,15}$/, KEY = /^[\w-]{43}$/;
  * What a new player starts with. Columns are found by their title, so they may stand in any order and others may be added.
  * Upassword holds a salted hash that is useless without the SECRET of this script, never the password.
  */
-const START = { UID: '', Uname: '', Upassword: '', birthday: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, StarJail: '', FinishJail: '', TotalMati: 0,
+const START = { UID: '', Uname: '', Upassword: '', birthday: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, death_On_PK: 0, Jail_start: '', TotalDeath: 0, Friends: '',
   HP: 100, MP: 50, 'Hungry Status': 100, 'Thirsty Status': 100, LockMap: '', Items: '', Hero: '' };
-const NUMBERS = ['PointQuest', 'Lv', 'Exp', 'Gold', 'PK', 'TotalMati', 'HP', 'MP', 'Hungry Status', 'Thirsty Status'];
+/** the game cannot do without these; any other column may be renamed or removed */
+const NEEDED = ['UID', 'Uname', 'Upassword', 'LastLogin', 'MapLocations', 'UnlockMap', 'HP', 'MP', 'Hungry Status', 'Thirsty Status', 'LockMap', 'Items', 'Hero'];
+const NUMBERS = ['PointQuest', 'Lv', 'Exp', 'Gold', 'PK', 'death_On_PK', 'TotalDeath', 'HP', 'MP', 'Hungry Status', 'Thirsty Status'];
 
 /** Run once by hand: adds the missing columns on the right and creates SECRET. Never delete or change that property: every password depends on it. */
 function setup() {
-  const s = SpreadsheetApp.getActive().getSheetByName(SHEET), props = PropertiesService.getScriptProperties(), have = titles(s), missing = Object.keys(START).filter((c) => !have.includes(c));
+  const s = SpreadsheetApp.getActive().getSheetByName(SHEET), props = PropertiesService.getScriptProperties(), have = titles(s), missing = NEEDED.filter((c) => !have.includes(c));
   if (missing.length) {
     const from = have.length + 1, short = from + missing.length - 1 - s.getMaxColumns();
     if (short > 0) s.insertColumnsAfter(s.getMaxColumns(), short);
@@ -110,12 +112,12 @@ function where(column, test) {
   return i < 0 ? null : rowOf(s, i + 2);
 }
 function rowOf(s, row) {
-  return { get: (c) => s.getRange(row, s.col[c], 1, 1).getValue(), set: (o) => Object.entries(o).forEach(([c, v]) => s.getRange(row, s.col[c], 1, 1).setValue(v)) };
+  return { get: (c) => (s.col[c] ? s.getRange(row, s.col[c], 1, 1).getValue() : START[c]), set: (o) => Object.entries(o).forEach(([c, v]) => s.col[c] && s.getRange(row, s.col[c], 1, 1).setValue(v)) };
 }
 function create(values) {
   const s = sheet(), row = s.getLastRow() + 1;
   if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200);
-  for (const c of Object.keys(START)) s.getRange(row, s.col[c], 1, 1).setNumberFormat(c === 'LastLogin' ? 'yyyy-mm-dd hh:mm:ss' : NUMBERS.includes(c) ? '0' : '@');
+  for (const c of Object.keys(START)) if (s.col[c]) s.getRange(row, s.col[c], 1, 1).setNumberFormat(c === 'LastLogin' ? 'yyyy-mm-dd hh:mm:ss' : NUMBERS.includes(c) ? '0' : '@');
   rowOf(s, row).set({ ...START, ...values });
 }
 
@@ -137,7 +139,7 @@ function session(t) {
 }
 
 function sheet() {
-  const s = SpreadsheetApp.getActive().getSheetByName(SHEET), have = titles(s), col = Object.fromEntries(Object.keys(START).map((c) => [c, have.indexOf(c) + 1])), lost = Object.keys(col).filter((c) => !col[c]);
+  const s = SpreadsheetApp.getActive().getSheetByName(SHEET), have = titles(s), col = Object.fromEntries(Object.keys(START).map((c) => [c, have.indexOf(c) + 1])), lost = NEEDED.filter((c) => !col[c]);
   if (lost.length) throw new Error(`Missing columns: ${lost.join(', ')}. Restore them or run setup().`);
   return { col, getRange: (...a) => s.getRange(...a), getLastRow: () => s.getLastRow(), getMaxRows: () => s.getMaxRows(), insertRowsAfter: (...a) => s.insertRowsAfter(...a) };
 }

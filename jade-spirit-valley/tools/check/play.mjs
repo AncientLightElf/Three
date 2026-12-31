@@ -69,7 +69,7 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   for (const [h, did] of Object.entries(showy)) ok(`${h}: every move has effects`, Object.keys(did).length > 9 && Object.values(did).every(Boolean), Object.entries(did).filter(([, v]) => !v).map(([n]) => n).join() || Object.keys(did).join());
   // bag and items
   await p.keyboard.press('KeyB'); ok('B opens the bag and pauses the hero', (await p.isVisible('#bag section')) && !(await p.evaluate(() => window.game.input.enabled)));
-  await p.click('#bag .grid button:nth-child(2)'); await p.click('#bag .use'); const bag = await p.evaluate(() => ({ on: window.game.input.enabled, pill: window.game.items.of('pill') })); ok('using an item closes the bag', bag.on && bag.pill === 1 && !(await p.isVisible('#bag section')), JSON.stringify(bag));
+  await p.click('#bag .slots button:nth-child(2)'); await p.click('#bag .use'); const bag = await p.evaluate(() => ({ on: window.game.input.enabled, pill: window.game.items.of('pill') })); ok('using an item closes the bag', bag.on && bag.pill === 1 && !(await p.isVisible('#bag section')), JSON.stringify(bag));
   r = await run(p, ['KeyW', 'ShiftLeft'], 2, { p: [town[0], town[1] + 60], yaw: 0 }); ok('swift pill makes the hero faster', r.d > 17, r.d.toFixed(1));
   const got = await p.evaluate(() => { const g = window.game, sum = () => ['blossom', 'pill', 'feather', 'firework', 'scroll'].reduce((n, i) => n + g.items.of(i), 0), b = g.blossoms.spots[0], n = sum(); g.player.place(b.p.x, b.p.z); for (let i = 0; i < 30; i++) g.step(1 / 60); return [sum() - n, g.blossoms.spots.length, b.back > 0]; }); ok('blossoms can be gathered once', got[0] === 1 && got[1] > 40 && got[2], got.join());
   // portal

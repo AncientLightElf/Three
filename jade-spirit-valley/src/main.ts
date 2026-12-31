@@ -51,11 +51,12 @@ else {
   document.querySelector<HTMLElement>('#ios')?.addEventListener('click', () => $<HTMLDialogElement>('#ios-help').showModal());
 }
 
+$('#licences').onclick = () => $<HTMLDialogElement>('#credits').showModal();
+
 async function boot() {
   intro.classList.add('loading');
-  const lowered = guardLoad(), q = pickQuality(), graphics = $<HTMLSelectElement>('#graphics select');
-  graphics.value = q.tier;
-  graphics.onchange = () => changeQuality(graphics.value);
+  const lowered = guardLoad(), q = pickQuality();
+  document.querySelectorAll<HTMLInputElement>('[name=quality]').forEach((r) => { r.checked = r.value === q.tier; r.onchange = () => changeQuality(r.value); });
   const account = new Account(), opened = account.open();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -227,7 +228,7 @@ async function boot() {
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
       Object.assign(window, { game: { player, account, snapshot, actors, heroes, elf: heroes[0], items, bag, buffs, blossoms, spells, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
-      intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true;
+      intro.classList.add('away'); document.body.classList.add('playing'); input.enabled = true;
       renderer.info.autoReset = false;
       document.title = 'ready';
       return;
@@ -241,7 +242,7 @@ async function boot() {
     if (lowered) status.textContent = 'Graphics were set to Low because the device ran out of memory. ' + status.textContent;
     enter.hidden = false; enter.focus();
     void keepOffline().catch(() => undefined);
-    enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => actors[hero].greet(day.hours)); };
+    enter.onclick = () => { intro.classList.add('away'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => actors[hero].greet(day.hours)); };
   } catch (e) {
     console.error(e);
     const list = assets.missing.map((m) => `public/assets/${m.replace(/^.*assets\//, '')}`);
