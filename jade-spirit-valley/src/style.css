@@ -10,10 +10,11 @@ h1 { font-size: clamp(2.6rem, 7vw, 5.6rem); font-weight: 400; line-height: .98; 
 #status { color: #d3dacb; max-width: 60ch; }
 #enter { align-self: flex-start; font: inherit; font-size: 1.1rem; color: #14201a; background: #d9b46a; border: 0; padding: 12px 26px; cursor: pointer; }
 #enter:hover { background: #ecca84; }
-#downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dacb; }
-#downloads :is(a, button) { font: inherit; cursor: pointer; color: #f3ecd8; padding: 9px 18px; border: 1px solid rgb(217 180 106 / .6); background: rgb(13 21 18 / .45); text-decoration: none; }
+#downloads, #graphics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dacb; }
+#downloads :is(a, button), #graphics select { font: inherit; cursor: pointer; color: #f3ecd8; padding: 9px 18px; border: 1px solid rgb(217 180 106 / .6); background: rgb(13 21 18 / .45); text-decoration: none; }
+#graphics option { color: #f3ecd8; background: #101a16; }
 #downloads :is(a, button):hover { background: rgb(217 180 106 / .22); }
-:is(#enter, #downloads :is(a, button), summary):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 3px; }
+:is(#enter, #downloads :is(a, button), #graphics select, summary):focus-visible { outline: 2px solid #e9e4d3; outline-offset: 3px; }
 dl { display: flex; flex-wrap: wrap; gap: 6px 30px; padding-top: 14px; border-top: 1px solid rgb(233 228 211 / .16); font-size: .95rem; }
 dl div { display: flex; gap: 10px; }
 dt { color: #d9b46a; } dd { color: #dde3d6; }

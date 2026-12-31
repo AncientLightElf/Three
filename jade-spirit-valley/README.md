@@ -32,7 +32,9 @@ Buka alamat yang ditampilkan Vite (biasanya `http://localhost:5173`). Build prod
 | N | – | suara hidup / mati |
 | Masuk ke portal | sama | pilih tujuan |
 
-Parameter URL: `?q=low|medium|high|ultra`, `?t=17.6` (jam mulai), `?char=inosuke`, `?debug` (fps), `?fixed` (matikan resolusi dinamis), `?showcase` (tebing karst dan pohon persik di sekitar danau spawn).
+Grafis dipilih di layar loading (Ringan, Sedang, Tinggi, Ultra) dan diingat. Awalnya Tinggi di semua perangkat, dan turun ke Ringan kalau game dua kali berturut-turut ditutup paksa oleh sistem. Resolusi HP naik sampai 2x ukuran CSS dan turun sendiri kalau fps di bawah 32.
+
+Parameter URL: `?q=low|medium|high|ultra`, `?t=17.6` (jam mulai), `?char=inosuke`, `?debug` (fps), `?warm` (dengan `?test`: siapkan shader dan mesh seperti di game), `?fixed` (matikan resolusi dinamis), `?showcase` (tebing karst dan pohon persik di sekitar danau spawn).
 
 ## Isi dunia
 

@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(getColor(R.color.dark));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);

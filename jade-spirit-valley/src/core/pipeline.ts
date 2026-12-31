@@ -23,7 +23,7 @@ export class Pipeline {
   private mUp: THREE.ShaderMaterial;
   private mFinal: THREE.ShaderMaterial;
   exposure = 1;
-  /** dynamic resolution, 0.55–1 */
+  /** set by DynamicResolution */
   scale = 1;
 
   constructor(private renderer: THREE.WebGLRenderer, private q: Quality) {

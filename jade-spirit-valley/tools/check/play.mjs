@@ -59,7 +59,7 @@ const run = (p, keys, sec, set) => p.evaluate(([keys, sec, set]) => {
   await p.close();
   // real start flow, touch
   const ctx = await b.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), t = await ctx.newPage(); t.on('pageerror', (e) => ok('no touch page error', false, e.message));
-  await t.goto(`${url}?debug`); await t.waitForSelector('#enter:not([hidden])', { timeout: 90000 }); await t.tap('#enter'); await t.waitForTimeout(1500);
+  await t.goto(`${url}?debug&q=low`); await t.waitForSelector('#enter:not([hidden])', { timeout: 90000 }); await t.tap('#enter'); await t.waitForTimeout(1500);
   const pos = async () => (await t.textContent('#debug')).split('\n')[2].split(' ').map(Number), a = await pos();
   const cdp = await ctx.newCDPSession(t); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 250 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 130, y: 195 }] }); for (let i = 0, q = a; i < 16 && Math.hypot(q[0] - a[0], q[2] - a[2]) <= 1.2; i++) { await t.waitForTimeout(700); q = await pos(); }
   if (process.argv[3]) await t.screenshot({ path: process.argv[3], timeout: 90000 });

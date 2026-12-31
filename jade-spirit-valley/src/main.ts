@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Assets, foliageMaterial } from './core/assets';
 import { Input } from './core/input';
 import { Pipeline } from './core/pipeline';
-import { isTouch, pickQuality } from './core/quality';
+import { changeQuality, guardLoad, isTouch, loadSurvived, pickQuality } from './core/quality';
+import { DynamicResolution } from './core/resolution';
 import { Character } from './player/character';
 import { OrbitCamera } from './player/camera';
 import { EMOTES, Persona, type Emote } from './player/persona';
@@ -42,7 +43,9 @@ else {
 
 async function boot() {
   intro.classList.add('loading');
-  const q = pickQuality();
+  const lowered = guardLoad(), q = pickQuality(), graphics = $<HTMLSelectElement>('#graphics select');
+  graphics.value = q.tier;
+  graphics.onchange = () => changeQuality(graphics.value);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -139,24 +142,33 @@ async function boot() {
     };
     const caveK = (p: THREE.Vector3) => { const k = G.uCave.value; return 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z), k.w * 0.5, k.w); };
 
-    let free = false, last = performance.now(), acc = 0, frames = 0, slow = 0;
-    /** trade resolution for frame rate when the GPU cannot keep up */
-    const adapt = (fps: number) => {
-      slow = fps < 42 ? slow + 1 : fps > 57 ? slow - 0.34 : 0;
-      const next = slow >= 3 ? Math.max(0.55, pipe.scale - 0.12) : slow <= -4 ? Math.min(1, pipe.scale + 0.06) : pipe.scale;
-      if (Math.abs(slow) >= 3 && next !== pipe.scale) { pipe.scale = next; resize(); }
-      if (slow >= 3 || slow <= -4) slow = 0;
-    };
+    let free = false, last = 0, acc = 0, frames = 0;
+    const resolution = isTouch ? new DynamicResolution(Math.min(1, 0.75 / q.pixelRatio), 32, 50) : new DynamicResolution(0.55, 42, 57);
+    const adapt = (fps: number) => { if (resolution.update(fps)) { pipe.scale = resolution.scale; resize(); } };
     const debug = $('#debug'); debug.hidden = !params.has('debug');
     const frame = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now;
       for (let left = dt; left > 1e-5; left -= 1 / 30) step(Math.min(left, 1 / 30));
       world(dt);
       renderer.info.autoReset = false; renderer.info.reset();
       pipe.render(scene, camera);
-      acc += dt; frames++;
-      if (acc > 0.5) { if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} pohon`; acc = frames = 0; }
+      acc += Math.min(1, real); frames++;
+      if (acc > 0.5) { if (!params.has('fixed')) adapt(frames / acc); if (!debug.hidden) debug.textContent = `${(frames / acc).toFixed(0)} fps  ${q.tier}  ${canvas.width}x${canvas.height}\n${(renderer.info.render.triangles / 1e6).toFixed(2)}M tri  ${renderer.info.render.calls} draw\n${player.p.x.toFixed(1)} ${player.p.y.toFixed(1)} ${player.p.z.toFixed(1)}\n${forest.count} pohon`; acc = frames = 0; }
     };
+    /** Look at every place once behind the loading screen, so that shaders, textures and meshes are ready before the player gets there. */
+    const warmUp = async () => {
+      status.textContent = 'Menyiapkan pemandangan…';
+      const [x, z] = hf.layout.spawn, stops = [[x, hf.height(x, z), z], ...hf.layout.portals.map(([, px, py, pz]) => [px, py, pz])];
+      free = true; pipe.setSize(64, 36);
+      const fov = camera.fov; camera.fov = 110; camera.updateProjectionMatrix(); // two views see all around
+      for (const [sx, sy, sz] of stops) for (let i = 0; i < 2; i++) {
+        camera.position.set(sx, sy + 2.2, sz); camera.rotation.set(0, i * Math.PI, 0, 'YXZ');
+        world(0); pipe.render(scene, camera);
+        await new Promise((r) => setTimeout(r));
+      }
+      free = false; camera.fov = fov; start(); step(1 / 60); resize(); world(0); pipe.render(scene, camera);
+    };
+    if (!params.has('test') || params.has('warm')) await warmUp();
     if (params.has('test')) {
       // deterministic hooks for the automated checks in tools/check
       Object.assign(window, { game: { player, persona, elf, orbit, camera, day, input, hf, scene, renderer, hud, colliders, forest, teleport, step, setFree: (v: boolean) => (free = v), render: (dt = 0.016) => { world(dt); renderer.info.reset(); pipe.render(scene, camera); }, stats: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, programs: renderer.info.programs?.length }) } });
@@ -165,10 +177,13 @@ async function boot() {
       document.title = 'ready';
       return;
     }
+    last = performance.now();
     renderer.setAnimationLoop(frame);
+    setTimeout(loadSurvived, 20000);
 
     intro.classList.remove('loading');
     status.textContent = isTouch ? 'Geser sisi kiri untuk berjalan, sisi kanan untuk melihat.' : 'Klik untuk mengunci mouse. Esc untuk melepas.';
+    if (lowered) status.textContent = 'Grafis diturunkan ke Ringan karena perangkat kehabisan memori. ' + status.textContent;
     enter.hidden = false; enter.focus();
     void keepOffline().catch(() => undefined);
     enter.onclick = () => { intro.classList.add('hidden'); document.body.classList.add('playing'); input.enabled = true; canvas.focus(); input.lock(); sound.start(); void voice?.start().then(() => persona.greet(day.hours)); };

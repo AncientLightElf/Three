@@ -22,8 +22,32 @@ test('low leaves every expensive effect off', async () => {
   assert.equal(q.pixelRatio, 1);
 });
 
-test('touch devices start on low, desktops on high, unknown values are ignored', async () => {
-  assert.equal((await load('', true)).tier, 'low');
+test('phones render at up to twice the CSS resolution', async () => {
+  assert.equal((await load('', true)).pixelRatio, 2);
+  assert.equal((await load('', true, 1.5)).pixelRatio, 1.5);
+});
+
+test('the saved choice wins over the default, the address over both', async () => {
+  globalThis.localStorage = { getItem: () => 'medium' };
+  assert.equal((await load('?saved', true)).tier, 'medium');
+  assert.equal((await load('?q=ultra&saved', true)).tier, 'ultra');
+  delete globalThis.localStorage;
+});
+
+test('two loads killed in a row fall back to low, a survived one does not count', async () => {
+  const m = new Map(), was = globalThis.addEventListener;
+  globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  globalThis.addEventListener = () => {};
+  await load('?guard', true);
+  const { guardLoad, loadSurvived, pickQuality } = await import('../src/core/quality.ts??guardtrue3');
+  guardLoad(); loadSurvived(); guardLoad(); assert.equal(guardLoad(), false); assert.equal(pickQuality().tier, 'high');
+  assert.equal(guardLoad(), true); assert.equal(pickQuality().tier, 'low');
+  assert.equal(guardLoad(), false);
+  delete globalThis.localStorage; globalThis.addEventListener = was;
+});
+
+test('every device starts on high, unknown values are ignored', async () => {
+  assert.equal((await load('', true)).tier, 'high');
   assert.equal((await load('')).tier, 'high');
   assert.equal((await load('?q=toString')).tier, 'high');
 });
