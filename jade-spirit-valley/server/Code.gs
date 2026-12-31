@@ -9,11 +9,10 @@ const DAYS = 90, NAME = /^[A-Za-z][A-Za-z0-9_]{2,15}$/, KEY = /^[\w-]{43}$/;
  * What a new player starts with. Columns are found by their title, so they may stand in any order and others may be added.
  * Upassword holds a salted hash that is useless without the SECRET of this script, never the password.
  */
-const START = { UID: '', Uname: '', Upassword: '', birthday: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, death_On_PK: 0, Jail_start: '', TotalDeath: 0, Friends: '',
-  HP: 100, MP: 50, 'Hungry Status': 100, 'Thirsty Status': 100, LockMap: '', Items: '', Hero: '' };
+const START = { UID: '', Uname: '', Upassword: '', birthday: '', Email: '', LastLogin: '', MapLocations: '', Equipment: '', Mounth: '', Pet: '', UnlockMap: '', TitleQuest: 'Mortal', PointQuest: 0, Lv: 1, Exp: 0, Gold: 0, PayEquipt: '', PK: 0, death_On_PK: 0, Jail_start: '', TotalDeath: 0, Friends: '' };
 /** the game cannot do without these; any other column may be renamed or removed */
-const NEEDED = ['UID', 'Uname', 'Upassword', 'LastLogin', 'MapLocations', 'UnlockMap', 'HP', 'MP', 'Hungry Status', 'Thirsty Status', 'LockMap', 'Items', 'Hero'];
-const NUMBERS = ['PointQuest', 'Lv', 'Exp', 'Gold', 'PK', 'death_On_PK', 'TotalDeath', 'HP', 'MP', 'Hungry Status', 'Thirsty Status'];
+const NEEDED = ['UID', 'Uname', 'Upassword', 'LastLogin', 'MapLocations', 'UnlockMap'];
+const NUMBERS = ['PointQuest', 'Lv', 'Exp', 'Gold', 'PK', 'death_On_PK', 'TotalDeath'];
 
 /** Run once by hand: adds the missing columns on the right and creates SECRET. Never delete or change that property: every password depends on it. */
 function setup() {
@@ -84,10 +83,9 @@ function save({ token, state }) {
   locked(() => {
     const p = player(id);
     if (!p) throw new Refusal('signed_out');
-    const known = new Set(list(p.get('UnlockMap'))), names = Object.keys(c.maps); // a place once unlocked stays unlocked
-    names.forEach((n) => c.maps[n] && known.add(n));
+    const known = new Set([...list(p.get('UnlockMap')), ...c.maps]); // a place once unlocked stays unlocked
     // everything else (Lv, Gold, PayEquipt, ...) is decided here or in the sheet, never by the game client
-    p.set({ MapLocations: c.at.join(', '), UnlockMap: [...known].join(', '), LockMap: names.filter((n) => !known.has(n)).join(', '), Items: JSON.stringify(c.items), Hero: c.hero });
+    p.set({ MapLocations: c.at.join(', '), UnlockMap: [...known].join(', ') });
   });
   return { ok: true };
 }
@@ -137,8 +135,8 @@ function enter(id) {
     p.set({ LastLogin: new Date() });
     const at = list(p.get('MapLocations')).map(Number), saved = at.length === 4 && at.every(Number.isFinite), num = (c) => Number(p.get(c)) || 0;
     return {
-      name: String(p.get('Uname')), at: saved ? { x: at[0], y: at[1], z: at[2], yaw: at[3] } : null, hero: String(p.get('Hero')), items: saved ? JSON.parse(p.get('Items') || '{}') : null, unlocked: list(p.get('UnlockMap')), equip: [...list(p.get('Equipment')), ...list(p.get('PayEquipt'))],
-      stats: { title: String(p.get('TitleQuest')), lv: num('Lv'), exp: num('Exp'), hp: num('HP'), mp: num('MP'), hungry: num('Hungry Status'), thirsty: num('Thirsty Status'), gold: num('Gold'), point: num('PointQuest') },
+      name: String(p.get('Uname')), at: saved ? { x: at[0], y: at[1], z: at[2], yaw: at[3] } : null, unlocked: list(p.get('UnlockMap')), equip: [...list(p.get('Equipment')), ...list(p.get('PayEquipt'))],
+      stats: { title: String(p.get('TitleQuest')), lv: num('Lv'), exp: num('Exp'), gold: num('Gold'), point: num('PointQuest') },
     };
   });
 }
@@ -163,9 +161,8 @@ function create(values) {
 function clean(s) {
   if (!s || typeof s !== 'object') throw new Refusal('bad_request');
   const num = (v, max) => { if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > max) throw new Refusal('bad_request'); return Math.round(v * 100) / 100; };
-  const pairs = (o, name, value) => Object.fromEntries(Object.entries(o ?? {}).slice(0, 60).filter(([k]) => name.test(k)).map(([k, v]) => [k, value(v)]));
-  if (!/^[a-z]{1,20}$/.test(s.hero)) throw new Refusal('bad_request');
-  return { at: [num(s.x, 5000), num(s.y, 5000), num(s.z, 5000), num(s.yaw, 1000)], hero: s.hero, items: pairs(s.items, /^[a-z]{1,30}$/, (v) => Math.min(99, Math.max(0, Math.floor(Number(v) || 0)))), maps: pairs(s.maps, /^[A-Za-z][A-Za-z ']{0,39}$/, Boolean) };
+  const maps = Object.entries(s.maps ?? {}).slice(0, 60).filter(([k, v]) => v && /^[A-Za-z][A-Za-z ']{0,39}$/.test(k)).map(([k]) => k);
+  return { at: [num(s.x, 5000), num(s.y, 5000), num(s.z, 5000), num(s.yaw, 1000)], maps };
 }
 
 function issue(id) { const exp = Math.floor(Date.now() / 1000) + DAYS * 86400; return `${id}.${exp}.${sign(`${id}.${exp}`)}`; }

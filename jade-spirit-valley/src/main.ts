@@ -225,13 +225,13 @@ async function boot() {
     const snapshot = (): State => ({ x: player.p.x, y: player.p.y, z: player.p.z, yaw: player.yaw, hero: KITS[hero].id, items: items.all, maps: hud.places });
     /** continue where the account left off */
     const restore = (place: boolean) => {
-      const { profile: was, unsent } = account, at = was ? was.at : unsent, h = KITS.findIndex((k) => k.id === (was ?? unsent)?.hero), edge = hf.half - 20;
-      if (was?.items) items.restore(was.items);
-      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.show(was);
+      const { profile: was, unsent } = account, at = was ? was.at : unsent, { own } = account, h = KITS.findIndex((k) => k.id === own?.hero), edge = hf.half - 20;
+      if (own) items.restore(own.items);
+      was?.unlocked.forEach((n) => hud.unlocked.add(n)); bag.show(was); hud.player(account.name, was?.stats);
       if (place && h >= 0) { hero = h; show(); }
       if (place && at && Math.abs(at.x) < edge && Math.abs(at.z) < edge) { player.place(at.x, at.z, at.yaw, at.y + 0.1); orbit.yaw = at.yaw + Math.PI; orbit.snap(player.eye); }
     };
-    const describe = accountForm(account, () => { items.restore(); hud.unlocked.clear(); start(); party.leave(); account.signOut(); });
+    const describe = accountForm(account, () => { void account.save(snapshot()); items.restore(); hud.unlocked.clear(); start(); party.leave(); account.signOut(); });
     status.textContent = 'Opening your account…';
     await Promise.race([opened, new Promise((r) => setTimeout(r, 12000))]);
     restore(true); describe(); company.draw();

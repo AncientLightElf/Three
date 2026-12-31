@@ -1,3 +1,4 @@
+import type { Stats } from '../core/account';
 import type { Heightfield } from '../world/heightfield';
 import { NAME, PEAK } from '../world/qingyun';
 
@@ -9,6 +10,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id: string, look: str
 };
 export const CLOSE = '<button class="close grid size-11 shrink-0 place-items-center rounded-full text-mist/80 hover:bg-mist/10 hover:text-mist" aria-label="Close"><svg class="icon size-6" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 const FONT = 'ui-sans-serif, system-ui, Roboto, sans-serif';
+/** what every player starts with; no rule of the game changes these yet */
+const VITALS = [['HP', 'bg-[#f0604a]', 100], ['MP', 'bg-[#5aa9f5]', 50], ['Hungry', 'bg-gold', 100], ['Thirsty', 'bg-[#5fd8e0]', 100]] as const;
 const MAP = 1024, MATE = '#7df0b4';
 type Ctx = CanvasRenderingContext2D;
 
@@ -23,7 +26,11 @@ export class Hud {
   private menu = el('div', 'portal', 'veil hidden place-items-center [&.open]:grid', '<section class="sheet grid max-h-[94dvh] w-[min(36rem,94vw)] gap-4 overflow-auto p-6 short:gap-3 short:p-5"><h2 class="text-2xl font-bold tracking-tight">Travel to</h2><ul class="grid grid-cols-2 gap-2"></ul><button class="stay btn">Stay here</button></section>');
   private fade = el('div', 'fade', 'pointer-events-none fixed inset-0 z-20 bg-[#cdf6ff] opacity-0 transition-opacity duration-400 [&.on]:opacity-100');
   private guide = el('button', 'guide', 'chip fixed top-(--t) left-1/2 hidden min-h-9 -translate-x-1/2 items-center gap-2 rounded-full pr-4 pl-2.5 text-sm font-semibold whitespace-nowrap tabular-nums narrow:left-(--l) narrow:max-w-[calc(100vw-210px)] narrow:translate-x-0 idle:invisible [&.on]:flex', '<svg class="size-5 shrink-0 fill-gold" viewBox="0 0 24 24"><path d="M12 3l6 17-6-4-6 4z"/></svg><span class="truncate"></span><b class="font-medium text-celadon"></b>');
-  private timers = el('div', 'buffs', 'pointer-events-none fixed top-(--t) left-(--l) flex flex-col items-start gap-1.5 text-sm font-medium tabular-nums narrow:top-[calc(var(--t)+48px)] idle:invisible');
+  private side = el('div', 'status-side', 'pointer-events-none fixed top-(--t) left-(--l) flex w-56 flex-col items-start gap-1.5 small:w-44 narrow:top-[calc(var(--t)+46px)] idle:invisible');
+  private stats = el('section', 'stats', 'chip w-full rounded-2xl p-3 text-xs tabular-nums small:p-2.5', `<div class="flex items-baseline justify-between gap-2"><b class="name truncate text-base leading-tight font-bold small:text-sm"></b><span class="lv shrink-0 font-semibold"></span></div><p class="title mb-1.5 truncate text-celadon"></p>
+    <dl class="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1">${VITALS.map(([label, colour, value]) => `<dt>${label}</dt><dd class="col-span-2 grid grid-cols-subgrid items-center"><span class="h-1.5 overflow-hidden rounded-full bg-black/40"><i class="block h-full w-full rounded-full ${colour}"></i></span><span class="text-right font-semibold">${value}</span></dd>`).join('')}</dl>
+    <dl class="mt-2 grid grid-cols-3 gap-2">${['EXP', 'Gold', 'Point'].map((n) => `<div><dt class="text-mist/70">${n}</dt><dd class="${n.toLowerCase()} truncate font-semibold"></dd></div>`).join('')}</dl>`);
+  private timers = el('div', 'buffs', 'flex flex-col items-start gap-1.5 text-sm font-medium tabular-nums');
   private goal?: Goal;
   /** small marks on the minimap: things to gather nearby */
   dots: { p: { x: number; z: number }; back: number }[] = [];
@@ -43,7 +50,7 @@ export class Hud {
   constructor(private hf: Heightfield) {
     const L = hf.layout, z = (n: string, x: number, zz: number, r: number) => ({ n, x, z: zz, r });
     this.mini.width = this.mini.height = 176 * Math.min(2, devicePixelRatio);
-    this.map = this.render();
+    this.map = this.render(); this.side.append(this.stats, this.timers); this.player();
     this.zones = [
       z('Jade Village', L.village[0], L.village[1], 60), z('Aldermoor', L.medieval[0], L.medieval[1], 105), z('East Bay Harbor', L.town[0], L.town[1], 100),
       z('Fire Mountain', L.volcano[0], L.volcano[1], 150), z('Sky Lake', L.lakes[0][0], L.lakes[0][1], 190), z('West Lake', L.lakes[1][0], L.lakes[1][1], 110),
@@ -106,6 +113,12 @@ export class Hud {
     const near = (g: Goal) => Math.hypot(g.x - x, g.z - z), hit = [...this.zones, ...L.portals.map(([n, a, , b]) => ({ n, x: a, z: b }))].sort((a, b) => near(a) - near(b))[0];
     if (this.goal && near(this.goal) < reach) this.goal = undefined;
     else this.goal = hit && near(hit) < reach ? { n: hit.n, x: hit.x, z: hit.z } : { n: 'Waypoint', x, z };
+  }
+
+  /** name and values in the corner; without an account those of a beginner */
+  player(name = 'Guest', s: Stats = { title: 'Mortal', lv: 1, exp: 0, gold: 0, point: 0 }) {
+    const set = (q: string, v: string) => (this.stats.querySelector(q)!.textContent = v), n = (v: number) => v.toLocaleString('en', { notation: v < 1e5 ? 'standard' : 'compact' });
+    set('.name', name); set('.lv', `LV ${s.lv}`); set('.title', s.title); set('.exp', n(s.exp)); set('.gold', n(s.gold)); set('.point', n(s.point));
   }
 
   /** remaining seconds of each active item */

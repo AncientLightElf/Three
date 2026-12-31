@@ -2,8 +2,10 @@ import type { Meeting } from '../net/party';
 
 /** what is kept for a player between visits */
 export interface State { x: number; y: number; z: number; yaw: number; hero: string; items: Record<string, number>; /** place → unlocked */ maps: Record<string, boolean> }
-export interface Stats { title: string; lv: number; exp: number; hp: number; mp: number; hungry: number; thirsty: number; gold: number; point: number }
-export interface Profile { stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; hero: string; items: Record<string, number> | null; unlocked: string[]; equip: string[] }
+/** kept on the device, one set per player */
+export type Own = Pick<State, 'hero' | 'items'>;
+export interface Stats { title: string; lv: number; exp: number; gold: number; point: number }
+export interface Profile { stats: Stats; name: string; at: { x: number; y: number; z: number; yaw: number } | null; unlocked: string[]; equip: string[] }
 interface Kept { token: string; name: string; /** progress the server has not confirmed yet */ unsent?: State }
 type Reply = { error?: string; token?: string; player?: Profile };
 
@@ -19,6 +21,8 @@ async function derive(uname: string, password: string) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: text.encode(`xian-xia:${uname.toLowerCase()}`), iterations: 600000 }, secret, 256);
   return btoa(String.fromCharCode(...new Uint8Array(bits))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
+
+const shared = ({ x, y, z, yaw, maps }: State) => ({ x, y, z, yaw, maps });
 
 /** Account of the player. The game works the same without one, and without a connection. */
 export class Account {
@@ -36,6 +40,10 @@ export class Account {
   get name() { return this.kept?.name; }
   /** progress of the last visit when the server could not be reached */
   get unsent() { return this.kept?.unsent; }
+
+  /** hero and bag of the player who is logged in */
+  get own(): Own | undefined { try { return (JSON.parse(localStorage.getItem(this.shelf) ?? 'null') as Own | null) ?? undefined; } catch { return; } }
+  private get shelf() { return `own ${this.name?.toLowerCase()}`; }
 
   /** resolves when the account has been read, or could not be */
   async open() {
@@ -67,17 +75,18 @@ export class Account {
   async save(state: State) {
     const body = JSON.stringify(state);
     if (!this.kept || body === this.sent) return;
+    try { localStorage.setItem(this.shelf, JSON.stringify({ hero: state.hero, items: state.items } satisfies Own)); } catch { /* storage full or blocked */ }
     this.keep({ ...this.kept, unsent: state });
     if (!this.available) return;
     try {
-      const r = await this.ask({ do: 'save', token: this.kept.token, state });
+      const r = await this.ask({ do: 'save', token: this.kept.token, state: shared(state) });
       if (r.error === 'signed_out') this.signOut();
       else if (!r.error) { this.sent = body; if (this.kept && JSON.stringify(this.kept.unsent) === body) this.keep({ ...this.kept, unsent: undefined }); }
     } catch { /* offline: sent with the next save or the next visit */ }
   }
 
   private async load() {
-    const { token, unsent } = this.kept!, r = await this.ask({ do: 'load', token, state: unsent });
+    const { token, unsent } = this.kept!, r = await this.ask({ do: 'load', token, state: unsent && shared(unsent) });
     if (r.error === 'signed_out') this.signOut();
     else if (r.player) { this.profile = r.player; this.keep({ token, name: r.player.name }); this.onChange?.(); }
   }

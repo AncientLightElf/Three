@@ -20,8 +20,7 @@ export class Bag {
     b.className = 'chip fixed top-(--t) right-[calc(var(--r)+186px)] grid size-11 place-items-center rounded-2xl small:right-[calc(var(--r)+128px)] idle:invisible';
     p.id = 'bag'; p.className = 'veil hidden place-items-center [&.open]:grid'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Inventory');
     p.innerHTML = `<section class="sheet flex max-h-[96dvh] w-[min(34rem,94vw)] flex-col gap-4 overflow-auto p-5 short:w-[min(42rem,94vw)] short:gap-2.5 short:px-5 short:py-3">
-      <header class="flex items-center justify-between gap-4"><div class="flex flex-wrap items-baseline gap-x-3"><h2 class="text-2xl font-bold tracking-tight"></h2><span class="title text-celadon"></span></div>${CLOSE}</header>
-      <dl class="stats grid grid-cols-4 gap-x-4 gap-y-2 empty:hidden short:grid-cols-8"></dl>
+      <header class="flex items-center justify-between gap-4"><h2 class="text-2xl font-bold tracking-tight">Inventory</h2>${CLOSE}</header>
       <div class="slots grid grid-cols-5 gap-2 short:grid-cols-10 short:gap-1.5"></div>
       <p class="equip text-sm text-mist/80 empty:hidden"></p>
       <footer class="flex items-center justify-between gap-5"><div><b class="text-lg font-semibold short:text-base"></b><p class="text-sm text-mist/80"></p></div><button class="use btn-main shrink-0 px-7">Use</button></footer></section>`;
@@ -31,21 +30,11 @@ export class Bag {
     addEventListener('keydown', (e) => { if (this.open && (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyI')) { e.stopImmediatePropagation(); this.toggle(false); } }, true);
     document.body.append(b, p);
     items.onChange = () => this.draw();
-    this.draw(); this.show();
+    this.draw();
   }
 
-  /** stats and equipment of the account; empty for a guest */
-  show(p?: Profile) {
-    const s = p?.stats, $ = (q: string) => this.panel.querySelector(q)!;
-    $('h2').textContent = p?.name || 'Inventory'; $('.title').textContent = s?.title ?? '';
-    const rows: [string, number][] = s ? [['Level', s.lv], ['EXP', s.exp], ['HP', s.hp], ['MP', s.mp], ['Hungry', s.hungry], ['Thirsty', s.thirsty], ['Gold', s.gold], ['Points', s.point]] : [];
-    $('.stats').replaceChildren(...rows.map(([name, v]) => {
-      const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.className = 'text-xs text-mist/70'; dt.textContent = name; dd.className = 'text-lg leading-tight font-semibold tabular-nums'; dd.textContent = v.toLocaleString('en'); d.append(dt, dd);
-      return d;
-    }));
-    $('.equip').textContent = p?.equip.length ? `Equipment: ${p.equip.join(', ')}` : '';
-  }
+  /** equipment of the account; empty for a guest */
+  show(p?: Profile) { this.panel.querySelector('.equip')!.textContent = p?.equip.length ? `Equipment: ${p.equip.join(', ')}` : ''; }
 
   toggle(open = !this.open) {
     if (open === this.open) return;

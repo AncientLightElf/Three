@@ -128,19 +128,19 @@ cd android && ./gradlew assembleRelease
 
 ## Akun dan database
 
-Pemain mendaftar dengan username dan password di layar loading (email dan tanggal lahir opsional). Yang disimpan: login terakhir, koordinat dan hero terakhir, isi tas, tempat yang sudah dan belum di-unlock (unlock = pernah didatangi), equipment berbayar, dan stat (Lv, Exp, HP, MP, title, point, gold, hungry, thirsty). Tanpa akun game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
+Pemain mendaftar dengan username dan password di layar loading (email dan tanggal lahir opsional). Yang disimpan di spreadsheet: login terakhir, koordinat terakhir, tempat yang sudah di-unlock (pernah didatangi), equipment, title, point, Lv, Exp, dan Gold. Isi tas dan hero terakhir disimpan di perangkat pemain. Panel di kiri atas layar menampilkan username, LV, title, HP, MP, Hungry, Thirsty, EXP, Gold, dan Point; HP, MP, Hungry, dan Thirsty hanya ada di game (`VITALS` di `src/ui/hud.ts`). Tanpa akun game tetap jalan seperti biasa, dan progres saat offline dikirim pada kunjungan berikutnya.
 
 Game tidak menyentuh spreadsheet, hanya bicara dengan `server/Code.gs` (Google Apps Script yang menempel di spreadsheet). Selama `api` di `public/account.json` kosong, tombol Register dan Log in tidak muncul.
 
 1. **Spreadsheet → Share → General access: Restricted.** Script tetap bisa menulis karena berjalan sebagai pemilik sheet.
 2. Spreadsheet → **Extensions → Apps Script**, tempel isi `server/Code.gs`, simpan.
-3. Pilih fungsi `setup`, tekan **Run** sekali, beri izin. Kolom di tab `Db_` dicari lewat judulnya, jadi urutannya bebas dan boleh ditambah. Yang wajib ada: `UID`, `Uname`, `Upassword`, `LastLogin`, `MapLocations`, `UnlockMap`, `HP`, `MP`, `Hungry Status`, `Thirsty Status`, `LockMap`, `Items`, `Hero`; yang kurang ditambah otomatis di kanan.
+3. Pilih fungsi `setup`, tekan **Run** sekali, beri izin. Kolom di tab `Db_` dicari lewat judulnya, jadi urutannya bebas dan boleh ditambah. Yang wajib ada: `UID`, `Uname`, `Upassword`, `LastLogin`, `MapLocations`, `UnlockMap`; yang kurang ditambah otomatis di kanan.
 4. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Salin URL yang berakhiran `/exec`; kalau dibuka di browser harus tampil `Xian Xia account server is running.`
 5. Isi `public/account.json`: `{ "api": "https://script.google.com/macros/s/…/exec" }`. URL ini bukan rahasia.
 
 `Upassword` berisi hash bergaram, bukan password. Hash itu bergantung pada Script property `SECRET` yang dibuat `setup`: kalau dihapus atau diganti, semua pemain tidak bisa login lagi. Jangan ubah `Uname` dari sheet, karena ikut dipakai untuk memeriksa password. Belum ada fitur lupa password.
 
-Game hanya bisa mengubah `MapLocations`, `UnlockMap`, `LockMap`, `Items`, dan `Hero`. Stat, `Gold`, `Equipment`, dan `PayEquipt` (dipisah koma) hanya bisa diubah dari spreadsheet atau dari `Code.gs`. Isi tas dan koordinat dikirim oleh game, jadi pemain yang paham teknis bisa memalsukannya: jangan simpan barang berbayar di kolom `Items`.
+Game hanya bisa mengubah `MapLocations` dan `UnlockMap`. Stat, `Gold`, `Equipment`, dan `PayEquipt` (dipisah koma) hanya bisa diubah dari spreadsheet atau dari `Code.gs`. Koordinat dan isi tas berasal dari perangkat pemain, jadi pemain yang paham teknis bisa memalsukannya: jangan perlakukan isi tas sebagai barang berbayar.
 
 Kalau `Code.gs` berubah: **Deploy → Manage deployments → Edit → New version**, URL-nya tetap.
 

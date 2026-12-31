@@ -9,11 +9,11 @@ const col = (s, name) => s.rows[1][s.rows[0].indexOf(name)] ?? '';
 
 test('registering creates a row, saving fills it, and the next visit gets it back', () => {
   const s = appsScript(), a = signIn(s);
-  assert.equal(a.player.at, null); assert.equal(a.player.items, null); assert.ok(col(s, 'UID')); assert.equal(col(s, 'Uname'), 'Lin'); assert.equal(col(s, 'Email'), 'a@example.com'); assert.equal(col(s, 'birthday'), '2001-02-03');
+  assert.equal(a.player.at, null); assert.ok(col(s, 'UID')); assert.equal(col(s, 'Uname'), 'Lin'); assert.equal(col(s, 'Email'), 'a@example.com'); assert.equal(col(s, 'birthday'), '2001-02-03');
   assert.deepEqual(s.post({ do: 'save', token: a.token, state }), { ok: true });
   const { player } = s.post({ do: 'load', token: a.token });
-  assert.deepEqual(player.at, { x: 12.35, y: 3, z: -40, yaw: 1 }); assert.deepEqual(player.items, state.items); assert.equal(player.hero, 'inosuke'); assert.deepEqual(player.unlocked, ['Sky Lake']);
-  assert.equal(col(s, 'LockMap'), 'Aldermoor'); assert.ok(Date.now() - new Date(col(s, 'LastLogin')) < 5000);
+  assert.deepEqual(player.at, { x: 12.35, y: 3, z: -40, yaw: 1 }); assert.deepEqual(player.unlocked, ['Sky Lake']);
+  assert.ok(Date.now() - new Date(col(s, 'LastLogin')) < 5000);
   assert.equal(signIn(s, { uname: 'lIN' }).error, 'taken'); assert.equal(s.rows.length, 2, 'one row per account');
   assert.equal(s.post({ do: 'login', uname: 'LIN', key }).player.at.x, 12.35);
 });
@@ -22,7 +22,7 @@ test('unlocked places stay unlocked and offline progress is stored on load', () 
   const s = appsScript(), { token } = signIn(s);
   s.post({ do: 'save', token, state });
   const { player } = s.post({ do: 'load', token, state: { ...state, x: 99, maps: { 'Sky Lake': false, Aldermoor: true } } });
-  assert.equal(player.at.x, 99); assert.deepEqual(player.unlocked.sort(), ['Aldermoor', 'Sky Lake']); assert.equal(col(s, 'LockMap'), '');
+  assert.equal(player.at.x, 99); assert.deepEqual(player.unlocked.sort(), ['Aldermoor', 'Sky Lake']);
 });
 
 test('bought equipment can only be granted in the sheet', () => {
@@ -52,14 +52,14 @@ test('bad input never reaches the sheet', () => {
   const s = appsScript(), { token } = signIn(s);
   for (const bad of [{ uname: '=1+1' }, { uname: 'ab' }, { uname: 'a b c' }, { uname: 5 }, { uname: 'New', key: 'short' }, { uname: 'New', email: 'nope' }, { uname: 'New', birthday: '=NOW()' }]) assert.ok(signIn(s, bad).error, JSON.stringify(bad));
   assert.equal(s.rows.length, 2); signIn(s, { uname: 'New', email: '=x@example.com' }); assert.equal(s.rows[2][s.rows[0].indexOf('Email')], 'x@example.com');
-  for (const bad of [{ x: 'NaN' }, { x: 1e9 }, { hero: '=1' }, { hero: 7 }]) assert.equal(s.post({ do: 'save', token, state: { ...state, ...bad } }).error, 'bad_request');
+  for (const bad of [{ x: 'NaN' }, { x: 1e9 }, { yaw: null }]) assert.equal(s.post({ do: 'save', token, state: { ...state, ...bad } }).error, 'bad_request');
   for (const q of ['{', 'null', '{"do":"setup"}', '{"do":"constructor"}', JSON.stringify({ do: 'save', token, state: 5 }), 'x'.repeat(13000)]) assert.ok(s.post(q).error, q.slice(0, 40));
-  assert.deepEqual(s.post({ do: 'save', token, state: { ...state, items: { pill: 1e9, '=x': 3, blossom: -2 }, maps: { '=1+1': true, 'Sky Lake': true } } }), { ok: true });
-  assert.equal(col(s, 'Items'), '{"pill":99,"blossom":0}'); assert.equal(col(s, 'UnlockMap'), 'Sky Lake');
+  assert.deepEqual(s.post({ do: 'save', token, state: { ...state, maps: { '=1+1': true, 'Sky Lake': true } } }), { ok: true });
+  assert.equal(col(s, 'UnlockMap'), 'Sky Lake');
 });
 
 test('a new player gets starting values; the game client cannot raise them, the sheet can', () => {
-  const s = appsScript(), a = signIn(s), start = { title: 'Mortal', lv: 1, exp: 0, hp: 100, mp: 50, hungry: 100, thirsty: 100, gold: 0, point: 0 };
+  const s = appsScript(), a = signIn(s), start = { title: 'Mortal', lv: 1, exp: 0, gold: 0, point: 0 };
   assert.equal(a.player.name, 'Lin'); assert.deepEqual(a.player.stats, start);
   s.post({ do: 'save', token: a.token, state: { ...state, Gold: 999, stats: { ...start, gold: 999, lv: 99 } } });
   assert.deepEqual(s.post({ do: 'load', token: a.token }).player.stats, start);
@@ -67,7 +67,7 @@ test('a new player gets starting values; the game client cannot raise them, the 
 });
 
 test('setup keeps the columns of the owner, and they may be moved', () => {
-  const s = appsScript(), n = s.rows[0].length; assert.equal(s.rows[0].slice(0, 3).join(), 'UID,Uname,Upassword'); s.context.setup(); assert.equal(s.rows[0].length, n); assert.equal(new Set(s.rows[0]).size, n);
+  const s = appsScript(), n = s.rows[0].length; assert.equal(n, 22, 'nothing is added'); assert.equal(s.rows[0].slice(0, 3).join(), 'UID,Uname,Upassword'); s.context.setup(); assert.equal(s.rows[0].length, n); assert.equal(new Set(s.rows[0]).size, n);
   const { token } = signIn(s); s.rows.forEach((r) => { while (r.length < n) r.push(''); r.reverse(); });
   assert.deepEqual(s.post({ do: 'save', token, state }), { ok: true }); assert.equal(s.post({ do: 'load', token }).player.at.x, 12.35);
 });
@@ -77,4 +77,4 @@ test('columns the game can do without may be removed', () => {
   const { token, player } = signIn(s); assert.equal(player.stats.gold, 0); assert.deepEqual(s.post({ do: 'save', token, state }), { ok: true });
 });
 
-test('a missing column stops writes', () => { const s = appsScript(), { token } = signIn(s), before = JSON.stringify(s.rows[1]); s.rows[0][s.rows[0].indexOf('Hero')] = 'x'; assert.equal(s.post({ do: 'save', token, state }).error, 'failed'); assert.equal(JSON.stringify(s.rows[1]), before); });
+test('a missing column stops writes', () => { const s = appsScript(), { token } = signIn(s), before = JSON.stringify(s.rows[1]); s.rows[0][s.rows[0].indexOf('UnlockMap')] = 'x'; assert.equal(s.post({ do: 'save', token, state }).error, 'failed'); assert.equal(JSON.stringify(s.rows[1]), before); });
